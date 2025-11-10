@@ -1,0 +1,105 @@
+import fs from 'fs';
+import path from 'path';
+
+// キャッシュディレクトリのパス
+const CACHE_DIR = path.join(process.cwd(), '.cache', 'reports');
+
+// キャッシュの有効期限（ミリ秒）デフォルト：1時間
+const CACHE_TTL = parseInt(process.env.CACHE_TTL || '3600000', 10);
+
+/**
+ * キャッシュファイルのパスを取得
+ */
+export function getCacheFilePath(type: 'daily' | 'monthly', customerId: string, year: number, month: number): string {
+  return path.join(CACHE_DIR, `${type}_${customerId}_${year}_${month}.json`);
+}
+
+/**
+ * キャッシュが有効かチェック
+ */
+export function isCacheValid(filePath: string): boolean {
+  try {
+    // ファイルが存在するかチェック
+    if (!fs.existsSync(filePath)) {
+      return false;
+    }
+
+    // ファイルの更新時刻を取得
+    const stats = fs.statSync(filePath);
+    const fileAge = Date.now() - stats.mtimeMs;
+
+    // 有効期限内かチェック
+    return fileAge < CACHE_TTL;
+  } catch (error) {
+    console.error('Error checking cache validity:', error);
+    return false;
+  }
+}
+
+/**
+ * キャッシュからデータを読み込む
+ */
+export function readCache<T>(filePath: string): T | null {
+  try {
+    if (!isCacheValid(filePath)) {
+      return null;
+    }
+
+    const data = fs.readFileSync(filePath, 'utf-8');
+    return JSON.parse(data) as T;
+  } catch (error) {
+    console.error('Error reading cache:', error);
+    return null;
+  }
+}
+
+/**
+ * キャッシュにデータを書き込む
+ */
+export function writeCache<T>(filePath: string, data: T): void {
+  try {
+    // キャッシュディレクトリが存在しない場合は作成
+    if (!fs.existsSync(CACHE_DIR)) {
+      fs.mkdirSync(CACHE_DIR, { recursive: true });
+    }
+
+    // データをJSON形式で書き込む
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+    console.log(`Cache written: ${filePath}`);
+  } catch (error) {
+    console.error('Error writing cache:', error);
+  }
+}
+
+/**
+ * キャッシュを削除
+ */
+export function deleteCache(filePath: string): void {
+  try {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+      console.log(`Cache deleted: ${filePath}`);
+    }
+  } catch (error) {
+    console.error('Error deleting cache:', error);
+  }
+}
+
+/**
+ * すべてのキャッシュをクリア
+ */
+export function clearAllCache(): void {
+  try {
+    if (fs.existsSync(CACHE_DIR)) {
+      const files = fs.readdirSync(CACHE_DIR);
+      for (const file of files) {
+        if (file.endsWith('.json')) {
+          fs.unlinkSync(path.join(CACHE_DIR, file));
+        }
+      }
+      console.log('All cache cleared');
+    }
+  } catch (error) {
+    console.error('Error clearing cache:', error);
+  }
+}

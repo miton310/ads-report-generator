@@ -1,0 +1,181 @@
+import { getMonthlyReport, getCustomerInfo, getDailyReport } from '@/lib/googleAdsClient';
+import { getDemographicReport } from '@/lib/demographicClient';
+import { MonthlyReport, DailyReport, DemographicReport } from '@/types';
+import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
+
+/**
+ * Google Ads monthly report generation
+ */
+export async function generateMonthlyReport(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<MonthlyReport> {
+  try {
+    // キャッシュファイルのパスを取得
+    const cacheFilePath = getCacheFilePath('monthly', customerId, year, month);
+
+    // キャッシュがあれば返す
+    const cachedReport = readCache<MonthlyReport>(cacheFilePath);
+    if (cachedReport) {
+      console.log('Cache hit: monthly report');
+      return cachedReport;
+    }
+
+    console.log('Cache miss: fetching from Google Ads API');
+
+    // Get customer info
+    const customerInfo = await getCustomerInfo(customerId);
+
+    // Get monthly report data
+    const { campaigns, summary } = await getMonthlyReport(customerId, year, month);
+
+    // Create report data
+    const report: MonthlyReport = {
+      year,
+      month,
+      customerId,
+      customerName: customerInfo.name,
+      campaigns,
+      summary,
+      generatedAt: new Date().toISOString(),
+    };
+
+    // キャッシュに保存
+    writeCache(cacheFilePath, report);
+
+    return report;
+  } catch (error) {
+    console.error('Error generating monthly report:', error);
+    throw new Error(
+      `Failed to generate monthly report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * Generate monthly reports for multiple customer IDs
+ */
+export async function generateMultipleReports(
+  customerIds: string[],
+  year: number,
+  month: number
+): Promise<MonthlyReport[]> {
+  const reports: MonthlyReport[] = [];
+
+  for (const customerId of customerIds) {
+    try {
+      const report = await generateMonthlyReport(customerId, year, month);
+      reports.push(report);
+    } catch (error) {
+      console.error(`Error generating report for customer ${customerId}:`, error);
+      // Continue with other customer reports even if an error occurs
+    }
+  }
+
+  return reports;
+}
+
+/**
+ * Generate daily report
+ */
+export async function generateDailyReport(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<DailyReport> {
+  try {
+    // キャッシュファイルのパスを取得
+    const cacheFilePath = getCacheFilePath('daily', customerId, year, month);
+
+    // キャッシュがあれば返す
+    const cachedReport = readCache<DailyReport>(cacheFilePath);
+    if (cachedReport) {
+      console.log('Cache hit: daily report');
+      return cachedReport;
+    }
+
+    console.log('Cache miss: fetching from Google Ads API');
+
+    // Get customer info
+    const customerInfo = await getCustomerInfo(customerId);
+
+    // Get daily report data
+    const { dailyData, dayOfWeekData, hourOfDayData, deviceData, summary } = await getDailyReport(customerId, year, month);
+
+    // Create report data
+    const report: DailyReport = {
+      year,
+      month,
+      customerId,
+      customerName: customerInfo.name,
+      dailyData,
+      dayOfWeekData,
+      hourOfDayData,
+      deviceData,
+      summary,
+      generatedAt: new Date().toISOString(),
+    };
+
+    // キャッシュに保存
+    writeCache(cacheFilePath, report);
+
+    return report;
+  } catch (error) {
+    console.error('Error generating daily report:', error);
+    throw new Error(
+      `Failed to generate daily report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * デモグラフィックレポート生成
+ */
+export async function generateDemographicReport(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<DemographicReport> {
+  try {
+    // キャッシュファイルのパスを取得
+    const cacheFilePath = getCacheFilePath('demographic' as 'daily', customerId, year, month);
+
+    // キャッシュがあれば返す
+    const cachedReport = readCache<DemographicReport>(cacheFilePath);
+    if (cachedReport) {
+      console.log('Cache hit: demographic report');
+      return cachedReport;
+    }
+
+    console.log('Cache miss: fetching from Google Ads API');
+
+    // Get customer info
+    const customerInfo = await getCustomerInfo(customerId);
+
+    // Get demographic report data
+    const { genderData, locationData, ageData } = await getDemographicReport(customerId, year, month);
+
+    // Create report data
+    const report: DemographicReport = {
+      year,
+      month,
+      customerId,
+      customerName: customerInfo.name,
+      genderData,
+      locationData,
+      ageData,
+      generatedAt: new Date().toISOString(),
+    };
+
+    // キャッシュに保存
+    writeCache(cacheFilePath, report);
+
+    return report;
+  } catch (error) {
+    console.error('Error generating demographic report:', error);
+    throw new Error(
+      `Failed to generate demographic report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
