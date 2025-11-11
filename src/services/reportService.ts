@@ -1,6 +1,7 @@
 import { getMonthlyReport, getCustomerInfo, getDailyReport } from '@/lib/googleAdsClient';
 import { getDemographicReport } from '@/lib/demographicClient';
-import { MonthlyReport, DailyReport, DemographicReport } from '@/types';
+import { getSearchQueryReport } from '@/lib/searchQueryClient';
+import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport } from '@/types';
 import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
 
 /**
@@ -176,6 +177,55 @@ export async function generateDemographicReport(
     console.error('Error generating demographic report:', error);
     throw new Error(
       `Failed to generate demographic report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * 検索クエリレポート生成
+ */
+export async function generateSearchQueryReport(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<SearchQueryReport> {
+  try {
+    // キャッシュファイルのパスを取得
+    const cacheFilePath = getCacheFilePath('search-query' as 'daily', customerId, year, month);
+
+    // キャッシュがあれば返す
+    const cachedReport = readCache<SearchQueryReport>(cacheFilePath);
+    if (cachedReport) {
+      console.log('Cache hit: search query report');
+      return cachedReport;
+    }
+
+    console.log('Cache miss: fetching from Google Ads API');
+
+    // Get customer info
+    const customerInfo = await getCustomerInfo(customerId);
+
+    // Get search query report data
+    const searchQueries = await getSearchQueryReport(customerId, year, month);
+
+    // Create report data
+    const report: SearchQueryReport = {
+      year,
+      month,
+      customerId,
+      customerName: customerInfo.name,
+      searchQueries,
+      generatedAt: new Date().toISOString(),
+    };
+
+    // キャッシュに保存
+    writeCache(cacheFilePath, report);
+
+    return report;
+  } catch (error) {
+    console.error('Error generating search query report:', error);
+    throw new Error(
+      `Failed to generate search query report: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
   }
 }

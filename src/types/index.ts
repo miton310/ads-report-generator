@@ -199,6 +199,39 @@ export interface DemographicReportResponse {
   error?: string;
 }
 
+// 検索クエリメトリクス
+export interface SearchQueryMetrics {
+  searchTerm: string; // 検索クエリ
+  matchType: string; // マッチタイプ
+  impressions: number; // 表示回数
+  clicks: number; // クリック数
+  ctr: number; // クリック率
+  cpc: number; // クリック単価
+  cost: number; // 広告費用
+  averagePosition: number; // 掲載順位
+  conversions: number; // CV数
+  conversionRate: number; // 転換率
+  cpa: number; // 転換コスト
+  averageOrderValue: number; // 売上÷転換数
+  roas: number; // ROAS
+}
+
+// 検索クエリレポート
+export interface SearchQueryReport {
+  year: number;
+  month: number;
+  customerId: string;
+  customerName?: string;
+  searchQueries: SearchQueryMetrics[];
+  generatedAt: string;
+}
+
+export interface SearchQueryReportResponse {
+  success: boolean;
+  data?: SearchQueryReport;
+  error?: string;
+}
+
 // Yahoo Ads report data type definitions (for future use)
 export interface YahooAdsMetrics {
   date: string;

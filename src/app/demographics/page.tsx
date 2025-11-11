@@ -66,15 +66,23 @@ export default function DemographicsPage() {
     return `${num.toFixed(2)}%`;
   };
 
-  // 性別の日本語表示
-  const getGenderLabel = (gender: string) => {
-    const genderMap: { [key: string]: string } = {
-      'MALE': '男性',
-      'FEMALE': '女性',
-      'UNDETERMINED': '不明',
-      'UNKNOWN': '未設定',
+  // 性別×デバイスの日本語表示
+  const getGenderLabel = (genderDevice: string) => {
+    const labelMap: { [key: string]: string } = {
+      'Male_desktop': '男性 (デスクトップ)',
+      'Male_mobile': '男性 (モバイル)',
+      'Male_tablet': '男性 (タブレット)',
+      'Female_desktop': '女性 (デスクトップ)',
+      'Female_mobile': '女性 (モバイル)',
+      'Female_tablet': '女性 (タブレット)',
+      'Undetermined_desktop': '不明 (デスクトップ)',
+      'Undetermined_mobile': '不明 (モバイル)',
+      'Undetermined_tablet': '不明 (タブレット)',
+      'Unknown_desktop': '未設定 (デスクトップ)',
+      'Unknown_mobile': '未設定 (モバイル)',
+      'Unknown_tablet': '未設定 (タブレット)',
     };
-    return genderMap[gender] || gender;
+    return labelMap[genderDevice] || genderDevice;
   };
 
   // 年齢層の日本語表示
@@ -99,16 +107,22 @@ export default function DemographicsPage() {
           <h1 className="text-4xl font-bold text-gray-900">デモグラフィックレポート</h1>
           <div className="flex gap-4">
             <Link
+              href="/"
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+            >
+              月別レポート
+            </Link>
+            <Link
               href="/daily"
-              className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700"
+              className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
             >
               日別レポート
             </Link>
             <Link
-              href="/"
-              className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700"
+              href="/search-query"
+              className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700"
             >
-              月別レポート
+              検索クエリ
             </Link>
           </div>
         </div>

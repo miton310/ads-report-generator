@@ -96,7 +96,7 @@ export async function getMonthlyReport(
       campaign.ctr = campaign.impressions > 0 ? (campaign.clicks / campaign.impressions) * 100 : 0;
       campaign.cpc = campaign.clicks > 0 ? campaign.cost / campaign.clicks : 0;
       campaign.cpa = campaign.conversions > 0 ? campaign.cost / campaign.conversions : 0;
-      campaign.roas = campaign.cost > 0 ? campaign.conversionValue / campaign.cost : 0;
+      campaign.roas = campaign.cost > 0 ? (campaign.conversionValue / campaign.cost) * 100 : 0;
       return campaign;
     });
 
@@ -132,7 +132,7 @@ export async function getMonthlyReport(
     summary.ctr = summary.impressions > 0 ? (summary.clicks / summary.impressions) * 100 : 0;
     summary.cpc = summary.clicks > 0 ? summary.cost / summary.clicks : 0;
     summary.cpa = summary.conversions > 0 ? summary.cost / summary.conversions : 0;
-    summary.roas = summary.cost > 0 ? summary.conversionValue / summary.cost : 0;
+    summary.roas = summary.cost > 0 ? (summary.conversionValue / summary.cost) * 100 : 0;
 
     return { campaigns, summary };
   } catch (error) {
@@ -267,7 +267,7 @@ export async function getDailyReport(
       // Calculate conversion value metrics
       const totalConversionValue = daily.averageOrderValue;
       daily.averageOrderValue = daily.conversions > 0 ? totalConversionValue / daily.conversions : 0;
-      daily.roas = daily.cost > 0 ? totalConversionValue / daily.cost : 0;
+      daily.roas = daily.cost > 0 ? (totalConversionValue / daily.cost) * 100 : 0;
 
       return daily;
     });
@@ -313,7 +313,7 @@ export async function getDailyReport(
 
     // Calculate total conversion value for ROAS
     const totalConversionValue = summary.averageOrderValue * summary.conversions;
-    summary.roas = summary.cost > 0 ? totalConversionValue / summary.cost : 0;
+    summary.roas = summary.cost > 0 ? (totalConversionValue / summary.cost) * 100 : 0;
 
     // Average position is not available (deprecated by Google Ads API)
     summary.averagePosition = 0;
@@ -358,7 +358,7 @@ export async function getDailyReport(
       dow.cpa = dow.conversions > 0 ? dow.cost / dow.conversions : 0;
       const totalConvValue = dow.averageOrderValue;
       dow.averageOrderValue = dow.conversions > 0 ? totalConvValue / dow.conversions : 0;
-      dow.roas = dow.cost > 0 ? totalConvValue / dow.cost : 0;
+      dow.roas = dow.cost > 0 ? (totalConvValue / dow.cost) * 100 : 0;
       return dow;
     });
 
@@ -429,7 +429,7 @@ export async function getDailyReport(
 
       const totalConvValue = hourData.averageOrderValue;
       hourData.averageOrderValue = hourData.conversions > 0 ? totalConvValue / hourData.conversions : 0;
-      hourData.roas = hourData.cost > 0 ? totalConvValue / hourData.cost : 0;
+      hourData.roas = hourData.cost > 0 ? (totalConvValue / hourData.cost) * 100 : 0;
 
       return hourData;
     });
@@ -510,7 +510,7 @@ export async function getDailyReport(
 
       const totalConvValue = device.averageOrderValue;
       device.averageOrderValue = device.conversions > 0 ? totalConvValue / device.conversions : 0;
-      device.roas = device.cost > 0 ? totalConvValue / device.cost : 0;
+      device.roas = device.cost > 0 ? (totalConvValue / device.cost) * 100 : 0;
 
       return device;
     });

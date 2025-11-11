@@ -117,6 +117,12 @@ export default function Home() {
             >
               デモグラフィック
             </Link>
+            <Link
+              href="/search-query"
+              className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700"
+            >
+              検索クエリ
+            </Link>
           </div>
         </div>
 
