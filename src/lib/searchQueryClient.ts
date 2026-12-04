@@ -1,4 +1,5 @@
-import { getCustomer } from '@/lib/googleAdsClient';
+import { enums } from 'google-ads-api';
+import { getCustomer, enumName } from '@/lib/googleAdsClient';
 import { SearchQueryMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -42,21 +43,10 @@ export async function getSearchQueryReport(
     const searchQueryResults = await customer.query(searchQueryQuery);
     const searchQueryMap = new Map<string, SearchQueryMetrics>();
 
-    // マッチタイプのマッピング
-    const matchTypeMap: { [key: string]: string } = {
-      '2': 'EXACT',          // 完全一致
-      '3': 'PHRASE',         // フレーズ一致
-      '4': 'BROAD',          // 部分一致
-      '5': 'NEAR_EXACT',     // 近似一致（完全一致の拡張）
-      '6': 'NEAR_PHRASE',    // 近似フレーズ
-      '0': 'UNSPECIFIED',    // 未指定
-      '1': 'UNKNOWN',        // 不明
-    };
-
     for (const row of searchQueryResults) {
       const searchTerm = String(row.search_term_view?.search_term || '');
-      const matchTypeRaw = String(row.segments?.search_term_match_type || '0');
-      const matchType = matchTypeMap[matchTypeRaw] || 'UNKNOWN';
+      // BROAD / EXACT / PHRASE / NEAR_EXACT / NEAR_PHRASE / AI_MAX / PERFORMANCE_MAX など
+      const matchType = enumName(enums.SearchTermMatchType, row.segments?.search_term_match_type);
       const key = `${searchTerm}_${matchType}`;
 
       const impressions = Number(row.metrics?.impressions) || 0;

@@ -1,4 +1,5 @@
-import { getCustomer } from '@/lib/googleAdsClient';
+import { enums } from 'google-ads-api';
+import { getCustomer, enumName } from '@/lib/googleAdsClient';
 import { GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -50,20 +51,10 @@ export async function getDemographicReport(
       '0': 'Unknown',
     };
 
-    // デバイスタイプのマッピング
-    const deviceTypeMap: { [key: string]: string } = {
-      '2': 'mobile',
-      '3': 'tablet',
-      '4': 'desktop',
-      '5': 'connected_tv',
-      '6': 'other',
-    };
-
     for (const row of genderResults) {
       const genderRaw = String(row.ad_group_criterion?.gender?.type || '0');
-      const deviceRaw = String(row.segments?.device || '6');
       const gender = genderTypeMap[genderRaw] || 'Unknown';
-      const device = deviceTypeMap[deviceRaw] || 'other';
+      const device = enumName(enums.Device, row.segments?.device).toLowerCase(); // mobile / desktop / connected_tv ...
       const genderDevice = `${gender}_${device}`;
 
       const impressions = Number(row.metrics?.impressions) || 0;

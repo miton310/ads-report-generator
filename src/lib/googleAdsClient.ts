@@ -1,4 +1,4 @@
-import { GoogleAdsApi } from 'google-ads-api';
+import { GoogleAdsApi, enums } from 'google-ads-api';
 import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics, GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { findClient, normalizeCustomerId } from '@/lib/clientConfig';
@@ -12,6 +12,18 @@ export function createGoogleAdsClient() {
   });
 
   return client;
+}
+
+/**
+ * API が返す enum 値（数値または名前）を enum 名に変換する。
+ * 例: enumName(enums.Device, 6) → "CONNECTED_TV"。数値の直書きは取り違えの原因になるため必ずこれを使う
+ */
+export function enumName(enumObj: object, raw: unknown): string {
+  const table = enumObj as Record<string | number, string | number>;
+  if (raw === null || raw === undefined || raw === '') return 'UNKNOWN';
+  const key = typeof raw === 'number' || /^\d+$/.test(String(raw)) ? Number(raw) : String(raw);
+  const name = typeof key === 'number' ? table[key] : key;
+  return typeof name === 'string' ? name : String(raw);
 }
 
 /**
@@ -460,19 +472,9 @@ export async function getDailyReport(
     // デバイス別データマップの初期化
     const deviceMap = new Map<string, DeviceMetrics>();
 
-    // デバイスタイプの数値を文字列に変換するマッピング
-    const deviceTypeMap: { [key: string]: string } = {
-      '2': 'MOBILE',
-      '3': 'TABLET',
-      '4': 'DESKTOP',
-      '5': 'CONNECTED_TV',
-      '6': 'OTHER',
-    };
-
     // デバイス別にデータを集計
     for (const row of deviceResults) {
-      const deviceRaw = String(row.segments?.device || 'UNKNOWN');
-      const device = deviceTypeMap[deviceRaw] || deviceRaw;
+      const device = enumName(enums.Device, row.segments?.device);
       const impressions = Number(row.metrics?.impressions) || 0;
       const clicks = Number(row.metrics?.clicks) || 0;
       const costMicros = Number(row.metrics?.cost_micros) || 0;
@@ -518,8 +520,8 @@ export async function getDailyReport(
       return device;
     });
 
-    // デバイス順でソート（MOBILE, DESKTOP, TABLET, OTHER, UNKNOWN）
-    const deviceOrder = ['MOBILE', 'DESKTOP', 'TABLET', 'OTHER', 'UNKNOWN'];
+    // デバイス順でソート
+    const deviceOrder = ['MOBILE', 'DESKTOP', 'TABLET', 'CONNECTED_TV', 'OTHER', 'UNKNOWN'];
     deviceData.sort((a, b) => {
       const indexA = deviceOrder.indexOf(a.device);
       const indexB = deviceOrder.indexOf(b.device);

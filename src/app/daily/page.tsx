@@ -67,6 +67,18 @@ export default function DailyReportPage() {
     return `${num.toFixed(2)}%`;
   };
 
+  // デバイスの日本語表示（Excel と同じ表記）
+  const getDeviceLabel = (device: string) => {
+    const labelMap: { [key: string]: string } = {
+      DESKTOP: 'PC',
+      MOBILE: 'モバイル',
+      TABLET: 'タブレット',
+      CONNECTED_TV: 'テレビ',
+      OTHER: 'その他',
+    };
+    return labelMap[device] || 'その他';
+  };
+
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4">
       <div className="max-w-7xl mx-auto">
@@ -363,7 +375,7 @@ export default function DailyReportPage() {
                     {report.deviceData.map((device) => (
                       <tr key={device.device} className="border-b hover:bg-gray-50">
                         <td className="px-4 py-3 font-medium text-gray-900">
-                          {device.device}
+                          {getDeviceLabel(device.device)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
                           {formatNumber(device.impressions)}

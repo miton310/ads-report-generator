@@ -68,22 +68,24 @@ export default function DemographicsPage() {
   };
 
   // 性別×デバイスの日本語表示
+  // "Male_connected_tv" のように「性別_デバイス」の形で届く
   const getGenderLabel = (genderDevice: string) => {
-    const labelMap: { [key: string]: string } = {
-      'Male_desktop': '男性 (デスクトップ)',
-      'Male_mobile': '男性 (モバイル)',
-      'Male_tablet': '男性 (タブレット)',
-      'Female_desktop': '女性 (デスクトップ)',
-      'Female_mobile': '女性 (モバイル)',
-      'Female_tablet': '女性 (タブレット)',
-      'Undetermined_desktop': '不明 (デスクトップ)',
-      'Undetermined_mobile': '不明 (モバイル)',
-      'Undetermined_tablet': '不明 (タブレット)',
-      'Unknown_desktop': '未設定 (デスクトップ)',
-      'Unknown_mobile': '未設定 (モバイル)',
-      'Unknown_tablet': '未設定 (タブレット)',
+    const genderMap: { [key: string]: string } = {
+      Male: '男性',
+      Female: '女性',
+      Undetermined: '不明',
+      Unknown: '未設定',
     };
-    return labelMap[genderDevice] || genderDevice;
+    const deviceMap: { [key: string]: string } = {
+      desktop: 'デスクトップ',
+      mobile: 'モバイル',
+      tablet: 'タブレット',
+      connected_tv: 'テレビ',
+      other: 'その他',
+    };
+    const [gender, ...rest] = genderDevice.split('_');
+    const device = rest.join('_');
+    return `${genderMap[gender] || gender} (${deviceMap[device] || 'その他'})`;
   };
 
   // 年齢層の日本語表示

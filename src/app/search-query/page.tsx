@@ -62,6 +62,8 @@ export default function SearchQueryPage() {
       'BROAD': '部分一致',
       'NEAR_EXACT': '近似一致',
       'NEAR_PHRASE': '近似フレーズ',
+      'AI_MAX': 'AI Max',
+      'PERFORMANCE_MAX': 'P-MAX',
       'UNKNOWN': '不明',
       'UNSPECIFIED': '未指定',
     };
