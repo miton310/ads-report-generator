@@ -123,6 +123,12 @@ export default function Home() {
             >
               検索クエリ
             </Link>
+            <Link
+              href="/ad-group"
+              className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+            >
+              広告グループ別
+            </Link>
           </div>
         </div>
 

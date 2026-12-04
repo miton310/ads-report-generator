@@ -1,7 +1,8 @@
 import { getMonthlyReport, getCustomerInfo, getDailyReport } from '@/lib/googleAdsClient';
 import { getDemographicReport } from '@/lib/demographicClient';
 import { getSearchQueryReport } from '@/lib/searchQueryClient';
-import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport } from '@/types';
+import { getAdGroupReport } from '@/lib/adGroupClient';
+import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport } from '@/types';
 import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
 
 /**
@@ -226,6 +227,55 @@ export async function generateSearchQueryReport(
     console.error('Error generating search query report:', error);
     throw new Error(
       `Failed to generate search query report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * 広告グループ別レポート生成
+ */
+export async function generateAdGroupReport(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<AdGroupReport> {
+  try {
+    // キャッシュファイルのパスを取得
+    const cacheFilePath = getCacheFilePath('ad-group' as 'daily', customerId, year, month);
+
+    // キャッシュがあれば返す
+    const cachedReport = readCache<AdGroupReport>(cacheFilePath);
+    if (cachedReport) {
+      console.log('Cache hit: ad group report');
+      return cachedReport;
+    }
+
+    console.log('Cache miss: fetching from Google Ads API');
+
+    // Get customer info
+    const customerInfo = await getCustomerInfo(customerId);
+
+    // Get ad group report data
+    const adGroups = await getAdGroupReport(customerId, year, month);
+
+    // Create report data
+    const report: AdGroupReport = {
+      year,
+      month,
+      customerId,
+      customerName: customerInfo.name,
+      adGroups,
+      generatedAt: new Date().toISOString(),
+    };
+
+    // キャッシュに保存
+    writeCache(cacheFilePath, report);
+
+    return report;
+  } catch (error) {
+    console.error('Error generating ad group report:', error);
+    throw new Error(
+      `Failed to generate ad group report: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
   }
 }

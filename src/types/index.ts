@@ -232,6 +232,40 @@ export interface SearchQueryReportResponse {
   error?: string;
 }
 
+// 広告グループ別メトリクス
+export interface AdGroupMetrics {
+  campaignId: string;
+  campaignName: string;
+  adGroupId: string;
+  adGroupName: string;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  cpc: number;
+  cost: number;
+  conversions: number;
+  conversionRate: number;
+  cpa: number;
+  averageOrderValue: number;
+  roas: number;
+}
+
+// 広告グループ別レポート
+export interface AdGroupReport {
+  year: number;
+  month: number;
+  customerId: string;
+  customerName?: string;
+  adGroups: AdGroupMetrics[];
+  generatedAt: string;
+}
+
+export interface AdGroupReportResponse {
+  success: boolean;
+  data?: AdGroupReport;
+  error?: string;
+}
+
 // Yahoo Ads report data type definitions (for future use)
 export interface YahooAdsMetrics {
   date: string;
