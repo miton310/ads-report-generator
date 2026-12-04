@@ -204,10 +204,39 @@ ads-report-generator/
 
 ## 既知の課題・未実装（TODO）
 
-### 未実装
-- **Yahoo 広告**：未対応。以下は空ファイルのまま
-  - `src/lib/yahooAdsClient.ts`、`src/lib/fileStore.ts`、`src/services/dataAggregation.ts`、`scripts/setup-initial-data.ts`
+2026-12-04 に洗い出し。上から優先度が高い順。
+
+### 優先：安全面
+- **Next.js / React の脆弱性**：`next 16.0.1` / `react 19.2.0` は CVE-2025-55182（RSC 経由の遠隔コード実行）の対象。修正版は React 19.2.1 以降・Next 16.0.7 以降。`pnpm add next@latest react@latest react-dom@latest` → 型チェック → 全画面・Excel を確認
+- **認証なし・顧客 ID を制限していない**：API は `data/clients.json` に未登録の顧客 ID でもそのまま Google 広告に問い合わせる。未登録 ID は API で拒否する（`findClient()` で確認）
+- **開発サーバーが LAN に公開される**：`pnpm dev` は既定で全インターフェースで待ち受ける。`next dev -H 127.0.0.1` に限定する
+
+### 数値・表示の不正確さ
+- **検索クエリが「上位50件」にならない**：`searchQueryClient.ts` で GAQL の `LIMIT 50`（行単位）をかけてから「クエリ×マッチタイプ」で合算しているため、50件未満になり取りこぼしも出る。合算後に広告費順で 50 件に絞る
+- **地域別の「上位20件」が実際には絞られていない**：見出しか処理のどちらかを直す
+- **キャッシュ**：過去月も 1 時間で破棄して再取得している（確定した月は長く持ってよい。ただしコンバージョンは後から計上されるので直近 1 ヶ月程度は短く）。顧客 ID のハイフン有無で別キャッシュになる（キー作成時に `normalizeCustomerId` する）
+- 検索クエリ・広告グループ画面の「顧客名・生成日時」欄が共通部品化（`*View.tsx`）の際に消えた。戻す
+- 月次画面の「レポート生成」と「Excel ダウンロード」が同じ `loading` を共有しており、片方の実行中に両方のボタンが「〜中」表示になる
+
+### 片付け
+- 未使用の依存：`axios`、`uuid`、`dotenv`
+- 未使用のコード：`/api/reports/hourly` と `hourlyReportService.ts`、`generateMultipleReports`（`reportService.ts`）、`googleAdsClient.ts` の未使用型 import（lint 警告 3 件）
+- エラーメッセージの日本語・英語が混在
+- このファイルが小文字の `claude.md` で Git 管理されている。大文字小文字を区別する環境（Mac / Linux）では読み込まれない可能性があるので `CLAUDE.md` に改名する
+- テストがない。まず `calculation.ts`（計算式）と `enumName()`（enum 変換）の単体テスト
+
+### 追加機能（候補）
+- **前月比・前年同月比**をサマリーに表示（12ヶ月分は `/api/reports/overview` で取得済み）
+- **PDF を直接ダウンロード**：今はブラウザの印刷画面で保存する。サーバー側でヘッドレスブラウザ（Playwright など）を使い `/report` を PDF にして返す
+- PDF に入れる**所見・コメント欄**
+- 検索クエリ・広告グループに費用上位10件の横棒グラフ
+- 性別の表を「性別×デバイス」の縦長から、性別ごと（デバイスを列）の形に
+- 毎月初めに全クライアント分の PDF・Excel を自動作成
 - 複数クライアントの Excel 一括ダウンロード
 
-### 既存画面の課題
+### 未実装
+- **Yahoo 広告**：未対応。以下は空ファイルのまま（作らないなら削除する）
+  - `src/lib/yahooAdsClient.ts`、`src/lib/fileStore.ts`、`src/services/dataAggregation.ts`、`scripts/setup-initial-data.ts`
+
+### 仕様上の制約
 - 性別・年齢・広告グループは P-MAX キャンペーンの実績を含まない（API の gender_view / age_range_view / ad_group に P-MAX が出ないため）。アカウント合計より小さくなるのは仕様
