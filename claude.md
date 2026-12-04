@@ -125,11 +125,16 @@ CACHE_TTL=3600000                      # 任意。キャッシュ有効期限（
 - 対処：`pnpm add google-ads-api@latest` → `pnpm exec tsc --noEmit` → 各画面と Excel を実データで確認
 - 2026-12 時点：google-ads-api 26.1.0（API v26）
 
+### 依存パッケージの脆弱性
+- `pnpm audit --prod` で確認し、`pnpm audit --fix` で間接依存の修正版を `pnpm-workspace.yaml` の `overrides` に追加する（google-ads-api・exceljs が古い axios・brace-expansion などを使っているため）
+- override で大きなバージョンをまたぐもの（例：exceljs の uuid 8 → 11）は、Excel 出力など実際に動かして確認する
+- 2026-12-04 時点：next 16.5.0 / react 19.3.1、脆弱性 0 件
+
 ### コマンド
 
 ```
 pnpm install       # 依存関係のインストール
-pnpm dev           # 開発サーバー（http://localhost:3000）
+pnpm dev           # 開発サーバー（http://localhost:3000。127.0.0.1 のみで待ち受け、他の PC からは接続できない）
 pnpm build         # 本番ビルド
 pnpm lint          # ESLint
 pnpm exec tsc --noEmit   # 型チェック
@@ -144,7 +149,7 @@ ads-report-generator/
 ├── .env.local                  # 認証情報（Git 管理外）
 ├── data/clients.json           # クライアント設定（Git 管理外）
 ├── .cache/reports/             # API 取得結果のキャッシュ（Git 管理外）
-├── pnpm-workspace.yaml         # pnpm のビルドスクリプト許可設定
+├── pnpm-workspace.yaml         # pnpm のビルドスクリプト許可設定 + overrides（脆弱性のある間接依存の修正版を強制）
 └── src/
     ├── app/
     │   ├── page.tsx                    # 月次レポート + Excel ダウンロード
@@ -190,7 +195,7 @@ ads-report-generator/
 
 ## 開発ガイドライン
 
-- **Google Ads API への接続は必ず `getCustomer(customerId)`（`src/lib/googleAdsClient.ts`）を使う**。MCC の login-customer-id 付与をここで一元管理している。`new GoogleAdsApi()` を各ファイルで作らない
+- **Google Ads API への接続は必ず `getCustomer(customerId)`（`src/lib/googleAdsClient.ts`）を使う**。MCC の login-customer-id 付与と、`data/clients.json` 未登録の顧客 ID の拒否（`requireClient()`）をここで一元管理している。キャッシュのパスも `reportService.ts` の `cachePath()` で登録確認してから作る。`new GoogleAdsApi()` を各ファイルで作らない
 - **enum は数値を直書きせず `enumName(enums.Xxx, 値)`（`src/lib/googleAdsClient.ts`）で名前に変換する**。API の数値と名前の対応は直感と一致しない（例：Device は OTHER=5・CONNECTED_TV=6、SearchTermMatchType は BROAD=2・EXACT=3・PHRASE=4）。過去に直書きで取り違えが起きている
 - **クエリはキャンペーン・広告グループのステータスで絞り込まない**（管理画面の合計と一致させるため）。代わりに集計後 `hasActivity()`（`src/services/calculation.ts`）で実績ゼロの行を除外する
 - 新しい指標計算は `src/services/calculation.ts` の `calculateMetrics()` を使う
@@ -206,20 +211,17 @@ ads-report-generator/
 
 2026-12-04 に洗い出し。上から優先度が高い順。
 
-### 優先：安全面
-- **Next.js / React の脆弱性**：`next 16.0.1` / `react 19.2.0` は CVE-2025-55182（RSC 経由の遠隔コード実行）の対象。修正版は React 19.2.1 以降・Next 16.0.7 以降。`pnpm add next@latest react@latest react-dom@latest` → 型チェック → 全画面・Excel を確認
-- **認証なし・顧客 ID を制限していない**：API は `data/clients.json` に未登録の顧客 ID でもそのまま Google 広告に問い合わせる。未登録 ID は API で拒否する（`findClient()` で確認）
-- **開発サーバーが LAN に公開される**：`pnpm dev` は既定で全インターフェースで待ち受ける。`next dev -H 127.0.0.1` に限定する
+### 安全面
+- 画面・API にログイン認証はない。localhost 限定で使う前提（他の PC から使う場合は認証を先に入れる）
 
 ### 数値・表示の不正確さ
 - **検索クエリが「上位50件」にならない**：`searchQueryClient.ts` で GAQL の `LIMIT 50`（行単位）をかけてから「クエリ×マッチタイプ」で合算しているため、50件未満になり取りこぼしも出る。合算後に広告費順で 50 件に絞る
 - **地域別の「上位20件」が実際には絞られていない**：見出しか処理のどちらかを直す
-- **キャッシュ**：過去月も 1 時間で破棄して再取得している（確定した月は長く持ってよい。ただしコンバージョンは後から計上されるので直近 1 ヶ月程度は短く）。顧客 ID のハイフン有無で別キャッシュになる（キー作成時に `normalizeCustomerId` する）
+- **キャッシュ**：過去月も 1 時間で破棄して再取得している（確定した月は長く持ってよい。ただしコンバージョンは後から計上されるので直近 1 ヶ月程度は短く）。（顧客 ID のハイフン有無で別キャッシュになる件は修正済み）
 - 検索クエリ・広告グループ画面の「顧客名・生成日時」欄が共通部品化（`*View.tsx`）の際に消えた。戻す
 - 月次画面の「レポート生成」と「Excel ダウンロード」が同じ `loading` を共有しており、片方の実行中に両方のボタンが「〜中」表示になる
 
 ### 片付け
-- 未使用の依存：`axios`、`uuid`、`dotenv`
 - 未使用のコード：`/api/reports/hourly` と `hourlyReportService.ts`、`generateMultipleReports`（`reportService.ts`）、`googleAdsClient.ts` の未使用型 import（lint 警告 3 件）
 - エラーメッセージの日本語・英語が混在
 - このファイルが小文字の `claude.md` で Git 管理されている。大文字小文字を区別する環境（Mac / Linux）では読み込まれない可能性があるので `CLAUDE.md` に改名する

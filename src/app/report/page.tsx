@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import ClientSelector from '@/components/ClientSelector';
@@ -37,6 +37,30 @@ const ENDPOINTS: { key: keyof AllReports; path: string; name: string }[] = [
   { key: 'adGroup', path: '/api/reports/ad-group', name: '広告グループ' },
 ];
 
+// 全レポートを並行取得（失敗したものは名前とエラーを返す）
+async function fetchAllReports(id: string, y: number, m: number) {
+  const query = `customerId=${id}&year=${y}&month=${m}`;
+  const results = await Promise.allSettled(
+    ENDPOINTS.map(async (e) => {
+      const json = await fetch(`${e.path}?${query}`).then((res) => res.json());
+      if (!json.success) throw new Error(json.error || '取得に失敗しました');
+      return json.data;
+    })
+  );
+
+  const next: AllReports = {};
+  const failed: string[] = [];
+  results.forEach((r, i) => {
+    const e = ENDPOINTS[i];
+    if (r.status === 'fulfilled') {
+      (next as Record<string, unknown>)[e.key] = r.value;
+    } else {
+      failed.push(`${e.name}：${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
+    }
+  });
+  return { next, failed };
+}
+
 // 1クライアント分の全レポートを1ページに並べ、ブラウザの印刷で1つの PDF にする
 function CombinedReport() {
   const params = useSearchParams();
@@ -46,43 +70,28 @@ function CombinedReport() {
   const [year, setYear] = useState(Number(params.get('year')) || lastMonth.getFullYear());
   const [month, setMonth] = useState(Number(params.get('month')) || lastMonth.getMonth() + 1);
 
-  const [loading, setLoading] = useState(false);
+  // URL で指定されていれば最初から読み込み中
+  const [loading, setLoading] = useState(Boolean(params.get('customerId')));
   const [reports, setReports] = useState<AllReports | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
 
-  const load = useCallback(async (id: string, y: number, m: number) => {
-    setLoading(true);
-    setReports(null);
-    setErrors([]);
-
-    const query = `customerId=${id}&year=${y}&month=${m}`;
-    const results = await Promise.allSettled(
-      ENDPOINTS.map(async (e) => {
-        const json = await fetch(`${e.path}?${query}`).then((res) => res.json());
-        if (!json.success) throw new Error(json.error || '取得に失敗しました');
-        return json.data;
-      })
-    );
-
-    const next: AllReports = {};
-    const failed: string[] = [];
-    results.forEach((r, i) => {
-      const e = ENDPOINTS[i];
-      if (r.status === 'fulfilled') {
-        (next as Record<string, unknown>)[e.key] = r.value;
-      } else {
-        failed.push(`${e.name}：${r.reason instanceof Error ? r.reason.message : String(r.reason)}`);
-      }
-    });
+  const apply = ({ next, failed }: { next: AllReports; failed: string[] }) => {
     setReports(next);
     setErrors(failed);
     setLoading(false);
-  }, []);
+  };
+
+  const load = (id: string, y: number, m: number) => {
+    setLoading(true);
+    setReports(null);
+    setErrors([]);
+    fetchAllReports(id, y, m).then(apply);
+  };
 
   // URL でクライアントと年月が指定されていればすぐ読み込む
   useEffect(() => {
     const id = params.get('customerId');
-    if (id) load(id, year, month);
+    if (id) fetchAllReports(id, year, month).then(apply);
     // 初回のみ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

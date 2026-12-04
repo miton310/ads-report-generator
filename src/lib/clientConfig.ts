@@ -54,3 +54,14 @@ export async function findClient(customerId: string): Promise<AdsClient | undefi
   const id = normalizeCustomerId(customerId);
   return (await getClients()).find((c) => c.customerId === id);
 }
+
+/**
+ * 登録済みクライアントだけを通す（未登録の顧客 ID では Google 広告に問い合わせない）
+ */
+export async function requireClient(customerId: string): Promise<AdsClient> {
+  const client = await findClient(customerId);
+  if (!client) {
+    throw new Error('登録されていないクライアントです（data/clients.json を確認してください）');
+  }
+  return client;
+}

@@ -5,6 +5,14 @@ import { getAdGroupReport } from '@/lib/adGroupClient';
 import { getExcelReportData } from '@/lib/excelReportClient';
 import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport, ExcelReportData } from '@/types';
 import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
+import { requireClient } from '@/lib/clientConfig';
+
+// 登録済みクライアントか確認してからキャッシュのパスを返す
+// （未登録 ID で古いキャッシュを返したり、任意のファイル名を作ったりしないため）
+async function cachePath(type: string, customerId: string, year: number, month: number) {
+  const client = await requireClient(customerId);
+  return getCacheFilePath(type, client.customerId, year, month);
+}
 
 /**
  * Google Ads monthly report generation
@@ -16,7 +24,7 @@ export async function generateMonthlyReport(
 ): Promise<MonthlyReport> {
   try {
     // キャッシュファイルのパスを取得
-    const cacheFilePath = getCacheFilePath('monthly', customerId, year, month);
+    const cacheFilePath = await cachePath('monthly', customerId, year, month);
 
     // キャッシュがあれば返す
     const cachedReport = readCache<MonthlyReport>(cacheFilePath);
@@ -89,7 +97,7 @@ export async function generateDailyReport(
 ): Promise<DailyReport> {
   try {
     // キャッシュファイルのパスを取得
-    const cacheFilePath = getCacheFilePath('daily', customerId, year, month);
+    const cacheFilePath = await cachePath('daily', customerId, year, month);
 
     // キャッシュがあれば返す
     const cachedReport = readCache<DailyReport>(cacheFilePath);
@@ -142,7 +150,7 @@ export async function generateDemographicReport(
 ): Promise<DemographicReport> {
   try {
     // キャッシュファイルのパスを取得
-    const cacheFilePath = getCacheFilePath('demographic' as 'daily', customerId, year, month);
+    const cacheFilePath = await cachePath('demographic', customerId, year, month);
 
     // キャッシュがあれば返す
     const cachedReport = readCache<DemographicReport>(cacheFilePath);
@@ -193,7 +201,7 @@ export async function generateSearchQueryReport(
 ): Promise<SearchQueryReport> {
   try {
     // キャッシュファイルのパスを取得
-    const cacheFilePath = getCacheFilePath('search-query' as 'daily', customerId, year, month);
+    const cacheFilePath = await cachePath('search-query', customerId, year, month);
 
     // キャッシュがあれば返す
     const cachedReport = readCache<SearchQueryReport>(cacheFilePath);
@@ -242,7 +250,7 @@ export async function generateAdGroupReport(
 ): Promise<AdGroupReport> {
   try {
     // キャッシュファイルのパスを取得
-    const cacheFilePath = getCacheFilePath('ad-group' as 'daily', customerId, year, month);
+    const cacheFilePath = await cachePath('ad-group', customerId, year, month);
 
     // キャッシュがあれば返す
     const cachedReport = readCache<AdGroupReport>(cacheFilePath);
@@ -289,7 +297,7 @@ export async function generateExcelReportData(
   year: number,
   month: number
 ): Promise<ExcelReportData> {
-  const cacheFilePath = getCacheFilePath('excel', customerId, year, month);
+  const cacheFilePath = await cachePath('excel', customerId, year, month);
   const cached = readCache<ExcelReportData>(cacheFilePath);
   if (cached) {
     console.log('Cache hit: excel report');

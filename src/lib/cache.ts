@@ -11,7 +11,12 @@ const CACHE_TTL = parseInt(process.env.CACHE_TTL || '3600000', 10);
  * キャッシュファイルのパスを取得
  */
 export function getCacheFilePath(type: string, customerId: string, year: number, month: number): string {
-  return path.join(CACHE_DIR, `${type}_${customerId}_${year}_${month}.json`);
+  // ファイル名に使うので数字以外を落とす（"123-456-7890" と "1234567890" を同じキャッシュにする）
+  const id = customerId.replace(/[^0-9]/g, '');
+  if (!id || !/^[\w-]+$/.test(type) || !Number.isInteger(year) || !Number.isInteger(month)) {
+    throw new Error('Invalid cache key');
+  }
+  return path.join(CACHE_DIR, `${type}_${id}_${year}_${month}.json`);
 }
 
 /**

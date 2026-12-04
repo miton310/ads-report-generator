@@ -2,7 +2,7 @@ import { GoogleAdsApi, enums } from 'google-ads-api';
 import { hasActivity } from '@/services/calculation';
 import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics, GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { findClient, normalizeCustomerId } from '@/lib/clientConfig';
+import { requireClient } from '@/lib/clientConfig';
 
 // Google Ads APIクライアントの初期化
 export function createGoogleAdsClient() {
@@ -29,15 +29,14 @@ export function enumName(enumObj: object, raw: unknown): string {
 
 /**
  * 顧客（広告アカウント）用の API クライアントを取得。
- * data/clients.json に loginCustomerId（MCC）があれば login-customer-id として付与する
+ * data/clients.json に未登録の顧客 ID はエラー。loginCustomerId（MCC）があれば login-customer-id として付与する
  */
 export async function getCustomer(customerId: string) {
-  const id = normalizeCustomerId(customerId);
-  const config = await findClient(id);
+  const config = await requireClient(customerId);
   return createGoogleAdsClient().Customer({
-    customer_id: id,
+    customer_id: config.customerId,
     refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    ...(config?.loginCustomerId ? { login_customer_id: config.loginCustomerId } : {}),
+    ...(config.loginCustomerId ? { login_customer_id: config.loginCustomerId } : {}),
   });
 }
 
