@@ -4,7 +4,7 @@ import { getSearchQueryReport } from '@/lib/searchQueryClient';
 import { getAdGroupReport } from '@/lib/adGroupClient';
 import { getExcelReportData } from '@/lib/excelReportClient';
 import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport, ExcelReportData } from '@/types';
-import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
+import { cacheTtlFor, getCacheFilePath, readCache, writeCache } from '@/lib/cache';
 import { requireClient } from '@/lib/clientConfig';
 
 // 登録済みクライアントか確認してからキャッシュのパスを返す
@@ -27,7 +27,7 @@ export async function generateMonthlyReport(
     const cacheFilePath = await cachePath('monthly', customerId, year, month);
 
     // キャッシュがあれば返す
-    const cachedReport = readCache<MonthlyReport>(cacheFilePath);
+    const cachedReport = readCache<MonthlyReport>(cacheFilePath, cacheTtlFor(year, month));
     if (cachedReport) {
       console.log('Cache hit: monthly report');
       return cachedReport;
@@ -100,7 +100,7 @@ export async function generateDailyReport(
     const cacheFilePath = await cachePath('daily', customerId, year, month);
 
     // キャッシュがあれば返す
-    const cachedReport = readCache<DailyReport>(cacheFilePath);
+    const cachedReport = readCache<DailyReport>(cacheFilePath, cacheTtlFor(year, month));
     if (cachedReport) {
       console.log('Cache hit: daily report');
       return cachedReport;
@@ -153,7 +153,7 @@ export async function generateDemographicReport(
     const cacheFilePath = await cachePath('demographic', customerId, year, month);
 
     // キャッシュがあれば返す
-    const cachedReport = readCache<DemographicReport>(cacheFilePath);
+    const cachedReport = readCache<DemographicReport>(cacheFilePath, cacheTtlFor(year, month));
     if (cachedReport) {
       console.log('Cache hit: demographic report');
       return cachedReport;
@@ -204,7 +204,7 @@ export async function generateSearchQueryReport(
     const cacheFilePath = await cachePath('search-query', customerId, year, month);
 
     // キャッシュがあれば返す
-    const cachedReport = readCache<SearchQueryReport>(cacheFilePath);
+    const cachedReport = readCache<SearchQueryReport>(cacheFilePath, cacheTtlFor(year, month));
     if (cachedReport) {
       console.log('Cache hit: search query report');
       return cachedReport;
@@ -253,7 +253,7 @@ export async function generateAdGroupReport(
     const cacheFilePath = await cachePath('ad-group', customerId, year, month);
 
     // キャッシュがあれば返す
-    const cachedReport = readCache<AdGroupReport>(cacheFilePath);
+    const cachedReport = readCache<AdGroupReport>(cacheFilePath, cacheTtlFor(year, month));
     if (cachedReport) {
       console.log('Cache hit: ad group report');
       return cachedReport;
@@ -298,7 +298,7 @@ export async function generateExcelReportData(
   month: number
 ): Promise<ExcelReportData> {
   const cacheFilePath = await cachePath('excel', customerId, year, month);
-  const cached = readCache<ExcelReportData>(cacheFilePath);
+  const cached = readCache<ExcelReportData>(cacheFilePath, cacheTtlFor(year, month));
   if (cached) {
     console.log('Cache hit: excel report');
     return cached;

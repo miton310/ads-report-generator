@@ -93,7 +93,8 @@ GOOGLE_ADS_CLIENT_SECRET="..."
 GOOGLE_ADS_DEVELOPER_TOKEN="..."
 GOOGLE_ADS_REFRESH_TOKEN="1//..."
 GOOGLE_ADS_CUSTOMER_IDS="1234567890"   # data/clients.json がない場合のみ使用（カンマ区切り）
-CACHE_TTL=3600000                      # 任意。キャッシュ有効期限（ミリ秒、既定 1 時間）
+CACHE_TTL=3600000                      # 任意。直近の月のキャッシュ有効期限（ミリ秒、既定 1 時間）
+CACHE_TTL_SETTLED=604800000            # 任意。確定した月（末日から35日経過）の有効期限（ミリ秒、既定 7 日）
 ```
 
 - 認証情報は 1 組（1 つの Google ユーザー）で全クライアント共通。そのユーザーが各広告アカウントに直接、または MCC 経由でアクセスできる必要がある
@@ -187,6 +188,7 @@ ads-report-generator/
 ```
 画面 ──fetch──▶ API Route ──▶ services/reportService.ts
                                    │ .cache/reports/{種別}_{顧客ID}_{年}_{月}.json が有効期限内ならそれを返す
+                                   │ （有効期限は対象月で変わる：末日から35日以内は 1 時間、それ以降は 7 日。コンバージョンが後から計上されるため）
                                    ▼
                               lib/*Client.ts ──GAQL──▶ Google Ads API
 ```
@@ -213,13 +215,6 @@ ads-report-generator/
 
 ### 安全面
 - 画面・API にログイン認証はない。localhost 限定で使う前提（他の PC から使う場合は認証を先に入れる）
-
-### 数値・表示の不正確さ
-- **検索クエリが「上位50件」にならない**：`searchQueryClient.ts` で GAQL の `LIMIT 50`（行単位）をかけてから「クエリ×マッチタイプ」で合算しているため、50件未満になり取りこぼしも出る。合算後に広告費順で 50 件に絞る
-- **地域別の「上位20件」が実際には絞られていない**：見出しか処理のどちらかを直す
-- **キャッシュ**：過去月も 1 時間で破棄して再取得している（確定した月は長く持ってよい。ただしコンバージョンは後から計上されるので直近 1 ヶ月程度は短く）。（顧客 ID のハイフン有無で別キャッシュになる件は修正済み）
-- 検索クエリ・広告グループ画面の「顧客名・生成日時」欄が共通部品化（`*View.tsx`）の際に消えた。戻す
-- 月次画面の「レポート生成」と「Excel ダウンロード」が同じ `loading` を共有しており、片方の実行中に両方のボタンが「〜中」表示になる
 
 ### 片付け
 - 未使用のコード：`/api/reports/hourly` と `hourlyReportService.ts`、`generateMultipleReports`（`reportService.ts`）、`googleAdsClient.ts` の未使用型 import（lint 警告 3 件）

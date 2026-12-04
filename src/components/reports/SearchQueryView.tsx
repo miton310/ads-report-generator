@@ -1,6 +1,6 @@
 import { SearchQueryMetrics, SearchQueryReport } from '@/types';
 import { getMatchTypeLabel } from '@/lib/format';
-import { Card, Column, ReportTable, commonMetricColumns } from './ReportTable';
+import { Card, Column, ReportInfo, ReportTable, commonMetricColumns } from './ReportTable';
 
 // 検索クエリ（広告費の多い順に上位50件）
 export default function SearchQueryView({ report }: { report: SearchQueryReport }) {
@@ -11,7 +11,8 @@ export default function SearchQueryView({ report }: { report: SearchQueryReport 
   ];
 
   return (
-    <Card title={`検索クエリ（広告費上位${report.searchQueries.length}件）`}>
+    <Card title="検索クエリ（広告費の多い順に上位50件）">
+      <ReportInfo report={report} countLabel="検索クエリ数" count={report.searchQueries.length} />
       <ReportTable columns={columns} rows={report.searchQueries} rowKey={(r, i) => `${i}-${r.searchTerm}`} />
     </Card>
   );

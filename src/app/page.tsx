@@ -17,6 +17,7 @@ export default function Home() {
   const [month, setMonth] = useState(lastMonth.getMonth() + 1);
 
   const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [overview, setOverview] = useState<ExcelReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,7 +66,7 @@ export default function Home() {
   };
 
   const handleDownloadExcel = async () => {
-    setLoading(true);
+    setDownloading(true);
     setError(null);
 
     try {
@@ -97,7 +98,7 @@ export default function Home() {
     } catch (err) {
       setError(err instanceof Error ? err.message : '不明なエラーが発生しました');
     } finally {
-      setLoading(false);
+      setDownloading(false);
     }
   };
 
@@ -179,10 +180,10 @@ export default function Home() {
             </button>
             <button
               onClick={handleDownloadExcel}
-              disabled={loading || !customerId}
+              disabled={downloading || !customerId}
               className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {loading ? 'ダウンロード中...' : 'Excelダウンロード'}
+              {downloading ? 'ダウンロード中...' : 'Excelダウンロード'}
             </button>
             <Link
               href={`/report?customerId=${customerId}&year=${year}&month=${month}`}

@@ -1,5 +1,5 @@
 import { AdGroupMetrics, AdGroupReport } from '@/types';
-import { Card, Column, ReportTable, commonMetricColumns } from './ReportTable';
+import { Card, Column, ReportInfo, ReportTable, commonMetricColumns } from './ReportTable';
 
 // 広告グループ別（広告費の多い順）
 export default function AdGroupView({ report }: { report: AdGroupReport }) {
@@ -10,7 +10,8 @@ export default function AdGroupView({ report }: { report: AdGroupReport }) {
   ];
 
   return (
-    <Card title={`広告グループ別（${report.adGroups.length}件）`}>
+    <Card title="広告グループ別（広告費の多い順）">
+      <ReportInfo report={report} countLabel="広告グループ数" count={report.adGroups.length} />
       <ReportTable columns={columns} rows={report.adGroups} rowKey={(r) => `${r.campaignId}-${r.adGroupId}`} />
       <p className="text-xs text-gray-500 mt-2">※ P-MAX キャンペーンは広告グループがないため含みません</p>
     </Card>

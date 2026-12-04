@@ -114,3 +114,31 @@ export function Card({ title, chart, children }: { title: string; chart?: ReactN
     </section>
   );
 }
+
+// レポートの基本情報（顧客名・対象期間・件数・データ取得日時）
+export function ReportInfo({
+  report,
+  countLabel,
+  count,
+}: {
+  report: { customerId: string; customerName?: string; year: number; month: number; generatedAt: string };
+  countLabel: string;
+  count: number;
+}) {
+  const items = [
+    { label: '顧客名', value: report.customerName || report.customerId },
+    { label: '対象期間', value: `${report.year}年${report.month}月` },
+    { label: countLabel, value: `${count}件` },
+    { label: 'データ取得日時', value: new Date(report.generatedAt).toLocaleString('ja-JP') },
+  ];
+  return (
+    <dl className="grid grid-cols-2 md:grid-cols-4 print:grid-cols-4 gap-4 print:gap-2 mb-4 print:mb-2">
+      {items.map((i) => (
+        <div key={i.label}>
+          <dt className="text-sm print:text-[9px] text-gray-600">{i.label}</dt>
+          <dd className="font-medium print:text-[10px] text-gray-900">{i.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

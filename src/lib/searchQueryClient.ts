@@ -7,6 +7,9 @@ import { format, startOfMonth, endOfMonth } from 'date-fns';
  * 検索クエリレポートデータの取得
  * 広告費で降順、トップ50
  */
+
+// 画面に出す件数（広告費の多い順）
+const TOP_SEARCH_QUERIES = 50;
 export async function getSearchQueryReport(
   customerId: string,
   year: number,
@@ -22,6 +25,7 @@ export async function getSearchQueryReport(
     const endDateStr = format(endDate, 'yyyy-MM-dd');
 
     // 検索クエリデータの取得
+    // 同じクエリが広告グループごとに別の行で返るので、ここでは件数を絞らず、合算後に上位50件にする
     const searchQueryQuery = `
       SELECT
         search_term_view.search_term,
@@ -36,7 +40,6 @@ export async function getSearchQueryReport(
       FROM search_term_view
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
       ORDER BY metrics.cost_micros DESC
-      LIMIT 50
     `;
 
     const searchQueryResults = await customer.query(searchQueryQuery);
@@ -94,10 +97,10 @@ export async function getSearchQueryReport(
       return sq;
     });
 
-    // 広告費で降順にソート
+    // 広告費で降順にソートして上位50件
     searchQueries.sort((a, b) => b.cost - a.cost);
 
-    return searchQueries;
+    return searchQueries.slice(0, TOP_SEARCH_QUERIES);
   } catch (error) {
     console.error('Error fetching search query report data:', error);
     throw new Error(

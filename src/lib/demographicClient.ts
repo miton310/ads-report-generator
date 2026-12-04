@@ -165,7 +165,10 @@ export async function getDemographicReport(
       l.averageOrderValue = l.conversions > 0 ? totalConvValue / l.conversions : 0;
       l.roas = l.cost > 0 ? (totalConvValue / l.cost) * 100 : 0;
       return l;
-    });
+    })
+      // 広告費の多い順に上位20件
+      .sort((a, b) => b.cost - a.cost)
+      .slice(0, 20);
     // 年齢データの取得
     const ageQuery = `
       SELECT
