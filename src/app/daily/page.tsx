@@ -216,7 +216,7 @@ export default function DailyReportPage() {
                           {formatCurrency(daily.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {daily.roas.toFixed(2)}
+                          {daily.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
@@ -279,7 +279,7 @@ export default function DailyReportPage() {
                           {formatCurrency(dow.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {dow.roas.toFixed(2)}
+                          {dow.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
@@ -342,7 +342,7 @@ export default function DailyReportPage() {
                           {formatCurrency(hour.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {hour.roas.toFixed(2)}
+                          {hour.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
@@ -405,7 +405,7 @@ export default function DailyReportPage() {
                           {formatCurrency(device.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {device.roas.toFixed(2)}
+                          {device.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}

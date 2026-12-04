@@ -201,5 +201,4 @@ ads-report-generator/
 
 ### 既存画面の課題
 - 性別・年齢・広告グループは P-MAX キャンペーンの実績を含まない（API の gender_view / age_range_view / ad_group に P-MAX が出ないため）。アカウント合計より小さくなるのは仕様
-- 画面の ROAS 表示に「%」が付いていない（値は % 値）
 - 画面にグラフがない（表のみ）

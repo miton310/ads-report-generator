@@ -248,7 +248,7 @@ export default function Home() {
                 <div className="bg-teal-50 p-4 rounded">
                   <p className="text-sm text-gray-600">ROAS</p>
                   <p className="text-2xl font-bold text-teal-600">
-                    {report.summary.roas.toFixed(2)}
+                    {report.summary.roas.toFixed(2)}%
                   </p>
                 </div>
               </div>
@@ -300,7 +300,7 @@ export default function Home() {
                           {formatCurrency(campaign.cpa)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {campaign.roas.toFixed(2)}
+                          {campaign.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}

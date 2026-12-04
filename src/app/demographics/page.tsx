@@ -236,7 +236,7 @@ export default function DemographicsPage() {
                           {formatCurrency(gender.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {gender.roas.toFixed(2)}
+                          {gender.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
@@ -299,7 +299,7 @@ export default function DemographicsPage() {
                           {formatCurrency(age.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {age.roas.toFixed(2)}
+                          {age.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
@@ -362,7 +362,7 @@ export default function DemographicsPage() {
                           {formatCurrency(location.averageOrderValue)}
                         </td>
                         <td className="px-4 py-3 text-right text-gray-900">
-                          {location.roas.toFixed(2)}
+                          {location.roas.toFixed(2)}%
                         </td>
                       </tr>
                     ))}
