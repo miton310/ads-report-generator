@@ -6,6 +6,7 @@ import {
   generateDemographicReport,
   generateSearchQueryReport,
   generateAdGroupReport,
+  generateYahooReports,
 } from '@/services/reportService';
 import { generateExcelReport } from '@/lib/excelGenerator';
 import { ReportRequest, ReportResponse } from '@/types';
@@ -86,14 +87,16 @@ export async function POST(request: NextRequest) {
     }
 
     // 画面・まとめて PDF と同じ内容をすべて入れる（取得結果はキャッシュされる）
-    const [report, daily, demographic, searchQuery, adGroup] = await Promise.all([
+    // Yahoo 未設定のクライアントは yahoo = null（Google のシートのみ）
+    const [report, daily, demographic, searchQuery, adGroup, yahoo] = await Promise.all([
       generateExcelReportData(customerId, year, month),
       generateDailyReport(customerId, year, month),
       generateDemographicReport(customerId, year, month),
       generateSearchQueryReport(customerId, year, month),
       generateAdGroupReport(customerId, year, month),
+      generateYahooReports(customerId, year, month),
     ]);
-    const excelBuffer = await generateExcelReport(report, { daily, demographic, searchQuery, adGroup });
+    const excelBuffer = await generateExcelReport(report, { daily, demographic, searchQuery, adGroup }, yahoo);
 
     const fileName = `google_ads_report_${year}_${String(month).padStart(2, '0')}_${customerId}.xlsx`;
 

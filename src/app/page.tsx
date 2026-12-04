@@ -6,6 +6,11 @@ import MonthlyView from '@/components/reports/MonthlyView';
 import Link from 'next/link';
 import OverviewView from '@/components/reports/OverviewView';
 import { ExcelReportData, MonthlyReport } from '@/types';
+import CombinedView from '@/components/reports/CombinedView';
+import MediaHeading from '@/components/reports/MediaHeading';
+import YahooSection from '@/components/reports/YahooSection';
+import { useYahooReports } from '@/components/reports/useYahooReports';
+import { combineOverview } from '@/services/combine';
 
 export default function Home() {
   const [customerId, setCustomerId] = useState('');
@@ -20,6 +25,7 @@ export default function Home() {
   const [downloading, setDownloading] = useState(false);
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const [overview, setOverview] = useState<ExcelReportData | null>(null);
+  const { yahoo, loadYahoo } = useYahooReports();
   const [error, setError] = useState<string | null>(null);
 
   // Get available months (current month and earlier)
@@ -37,6 +43,7 @@ export default function Home() {
   };
 
   const handleGenerateReport = async () => {
+    loadYahoo(customerId, year, month);
     setLoading(true);
     setError(null);
     setReport(null);
@@ -206,12 +213,23 @@ export default function Home() {
         )}
 
         {/* レポート表示 */}
-        {report && overview && (
-          <div className="space-y-6">
-            <MonthlyView report={report} />
-            <OverviewView data={overview} />
-          </div>
-        )}
+        <div className="space-y-8">
+          {/* 媒体合計（Yahoo がある場合のみ） */}
+          {overview && yahoo.data && (
+            <div className="space-y-6">
+              <MediaHeading title="媒体合計（Google ＋ Yahoo!）" />
+              <CombinedView data={combineOverview(overview, yahoo.data.overview)} />
+            </div>
+          )}
+          {report && overview && (
+            <div className="space-y-6">
+              {(yahoo.data || yahoo.loading || yahoo.error) && <MediaHeading title="Google 広告" />}
+              <MonthlyView report={report} />
+              <OverviewView data={overview} />
+            </div>
+          )}
+          <YahooSection state={yahoo} part="monthly" />
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { enums, services } from 'google-ads-api';
 import { format, endOfMonth } from 'date-fns';
 import { getCustomer } from '@/lib/googleAdsClient';
-import { calculateMetrics, emptyBaseMetrics } from '@/services/calculation';
+import { addBase, calculateMetrics, emptyBaseMetrics } from '@/services/calculation';
 import { BaseMetrics, ExcelReportData } from '@/types';
 
 // 全シート共通の取得指標。ステータスでは絞り込まない（管理画面の合計と一致させるため）
@@ -31,22 +31,6 @@ function toBase(row: services.IGoogleAdsRow): BaseMetrics {
     conversions: Number(m.conversions) || 0,
     revenue: Number(m.conversions_value) || 0,
     topImpressionPercentage: Number(m.top_impression_percentage) || 0,
-  };
-}
-
-// 2つの基礎値を合算（上部表示率は表示回数で加重平均）
-function addBase(a: BaseMetrics, b: BaseMetrics): BaseMetrics {
-  const impressions = a.impressions + b.impressions;
-  return {
-    impressions,
-    clicks: a.clicks + b.clicks,
-    cost: a.cost + b.cost,
-    conversions: a.conversions + b.conversions,
-    revenue: a.revenue + b.revenue,
-    topImpressionPercentage:
-      impressions > 0
-        ? (a.topImpressionPercentage * a.impressions + b.topImpressionPercentage * b.impressions) / impressions
-        : 0,
   };
 }
 

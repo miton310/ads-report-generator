@@ -6,7 +6,7 @@ import { DEVICE_COLORS, SERIES } from '@/components/charts/theme';
 import { Card, Column, ReportTable } from './ReportTable';
 
 // Excel と同じ 12 指標（この順）
-function excelMetricColumns<T extends ReportMetrics>(): Column<T>[] {
+export function excelMetricColumns<T extends ReportMetrics>(): Column<T>[] {
   return [
     { header: '表示回数', render: (r) => formatNumber(r.impressions) },
     { header: 'クリック数', render: (r) => formatNumber(r.clicks) },
@@ -29,7 +29,13 @@ const monthLabel = (ym: string) => {
 };
 
 // 月次画面の Excel 相当部分：月別要約（12ヶ月）・デバイス別・キャンペーン上位10件
-export default function OverviewView({ data }: { data: ExcelReportData }) {
+// topCampaigns がないデータ（媒体合計）ではキャンペーンの表を出さない
+type OverviewData = Pick<ExcelReportData, 'year' | 'month' | 'monthly' | 'monthlyTotal' | 'devices' | 'deviceTotal'> & {
+  topCampaigns?: ExcelReportData['topCampaigns'];
+};
+
+export default function OverviewView({ data }: { data: OverviewData }) {
+  const topCampaigns = data.topCampaigns ?? [];
   type MonthRow = ReportMetrics & { month: string };
   type DeviceRow = ReportMetrics & { device: string };
   type CampaignRow = ReportMetrics & { campaignId: string; campaignName: string };
@@ -43,7 +49,7 @@ export default function OverviewView({ data }: { data: ExcelReportData }) {
     ...excelMetricColumns<DeviceRow>(),
   ];
   const campaignColumns: Column<CampaignRow>[] = [
-    { header: '順位', render: (r) => data.topCampaigns.indexOf(r) + 1 },
+    { header: '順位', render: (r) => topCampaigns.indexOf(r) + 1 },
     { header: 'キャンペーン名', align: 'left', render: (r) => r.campaignName },
     ...excelMetricColumns<CampaignRow>(),
   ];
@@ -99,9 +105,11 @@ export default function OverviewView({ data }: { data: ExcelReportData }) {
         />
       </Card>
 
-      <Card title={`キャンペーン要約 上位10件（${data.year}年${data.month}月・ROAS順）`}>
-        <ReportTable columns={campaignColumns} rows={data.topCampaigns} rowKey={(r) => r.campaignId} />
-      </Card>
+      {data.topCampaigns && (
+        <Card title={`キャンペーン要約 上位10件（${data.year}年${data.month}月・ROAS順）`}>
+          <ReportTable columns={campaignColumns} rows={topCampaigns} rowKey={(r) => r.campaignId} />
+        </Card>
+      )}
     </div>
   );
 }

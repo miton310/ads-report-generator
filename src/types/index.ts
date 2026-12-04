@@ -316,12 +316,24 @@ export interface ExcelReportData {
   generatedAt: string;
 }
 
-// Yahoo Ads report data type definitions (for future use)
-export interface YahooAdsMetrics {
-  date: string;
-  impressions: number;
-  clicks: number;
-  cost: number;
-  conversions: number;
-  conversionValue: number;
+// ===== Yahoo!広告（検索広告）=====
+// 画面・Excel の部品を Google と共用するため、Google 側と同じ型で持つ
+export interface YahooReports {
+  year: number;
+  month: number;
+  customerId: string; // data/clients.json のクライアント（Google の顧客 ID）
+  accountId: string; // Yahoo の広告アカウント ID
+  monthly: MonthlyReport; // 全体サマリー＋キャンペーン別
+  overview: ExcelReportData; // 12ヶ月推移・デバイス別・キャンペーン上位10件
+  daily: DailyReport; // 日別・曜日別・時間帯別・デバイス別
+  searchQuery: SearchQueryReport;
+  adGroup: AdGroupReport;
+  locations: LocationMetrics[]; // 都道府県別（性別・年齢は検索広告のレポートにない）
+  generatedAt: string;
+}
+
+export interface YahooReportsResponse {
+  success: boolean;
+  data?: YahooReports | null; // null = このクライアントは Yahoo 未設定
+  error?: string;
 }

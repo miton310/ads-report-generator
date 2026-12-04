@@ -7,15 +7,19 @@ import path from 'path';
  * data/clients.json（Git 管理外）から読み込む。例:
  * [
  *   { "customerId": "1234567890", "name": "クライアントA", "loginCustomerId": "9876543210" },
- *   { "customerId": "2345678901", "name": "クライアントB" }
+ *   { "customerId": "2345678901", "name": "クライアントB", "yahooAccountId": "1234567" }
  * ]
  * - loginCustomerId：MCC（管理者アカウント）経由でアクセスする場合の MCC の ID。直接アクセスなら省略
+ * - yahooAccountId：Yahoo!広告（検索広告）のアカウント ID。Yahoo を出さないクライアントは省略
+ * - yahooBaseAccountId：Yahoo の MCC 経由でアクセスする場合の MCC の ID（x-z-base-account-id）。直接なら省略
  * - ファイルがなければ環境変数 GOOGLE_ADS_CUSTOMER_IDS（カンマ区切り）を使う
  */
 export interface AdsClient {
   customerId: string;
   name: string;
   loginCustomerId?: string;
+  yahooAccountId?: string;
+  yahooBaseAccountId?: string;
 }
 
 const CLIENTS_FILE = path.join(process.cwd(), 'data', 'clients.json');
@@ -38,8 +42,17 @@ export async function getClients(): Promise<AdsClient[]> {
       .filter((c) => c.customerId)
       .map((c) => {
         const customerId = normalizeCustomerId(String(c.customerId));
-        const loginCustomerId = c.loginCustomerId ? normalizeCustomerId(String(c.loginCustomerId)) : undefined;
-        return { customerId, name: c.name || customerId, ...(loginCustomerId ? { loginCustomerId } : {}) };
+        const optionalId = (v: unknown) => (v ? normalizeCustomerId(String(v)) || undefined : undefined);
+        const loginCustomerId = optionalId(c.loginCustomerId);
+        const yahooAccountId = optionalId(c.yahooAccountId);
+        const yahooBaseAccountId = optionalId(c.yahooBaseAccountId);
+        return {
+          customerId,
+          name: c.name || customerId,
+          ...(loginCustomerId ? { loginCustomerId } : {}),
+          ...(yahooAccountId ? { yahooAccountId } : {}),
+          ...(yahooBaseAccountId ? { yahooBaseAccountId } : {}),
+        };
       });
   }
 

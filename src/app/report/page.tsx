@@ -10,6 +10,11 @@ import DailyView from '@/components/reports/DailyView';
 import DemographicView from '@/components/reports/DemographicView';
 import SearchQueryView from '@/components/reports/SearchQueryView';
 import AdGroupView from '@/components/reports/AdGroupView';
+import CombinedView from '@/components/reports/CombinedView';
+import MediaHeading from '@/components/reports/MediaHeading';
+import YahooSection from '@/components/reports/YahooSection';
+import { fetchYahooReports, YahooState } from '@/components/reports/useYahooReports';
+import { combineOverview } from '@/services/combine';
 import {
   AdGroupReport,
   DailyReport,
@@ -75,6 +80,8 @@ function CombinedReport() {
   const [reports, setReports] = useState<AllReports | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
 
+  const [yahoo, setYahoo] = useState<YahooState>({ loading: Boolean(params.get('customerId')), data: null, error: null });
+
   const apply = ({ next, failed }: { next: AllReports; failed: string[] }) => {
     setReports(next);
     setErrors(failed);
@@ -86,12 +93,17 @@ function CombinedReport() {
     setReports(null);
     setErrors([]);
     fetchAllReports(id, y, m).then(apply);
+    setYahoo({ loading: true, data: null, error: null });
+    fetchYahooReports(id, y, m).then(setYahoo);
   };
 
   // URL でクライアントと年月が指定されていればすぐ読み込む
   useEffect(() => {
     const id = params.get('customerId');
-    if (id) fetchAllReports(id, year, month).then(apply);
+    if (id) {
+      fetchAllReports(id, year, month).then(apply);
+      fetchYahooReports(id, year, month).then(setYahoo);
+    }
     // 初回のみ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -156,7 +168,7 @@ function CombinedReport() {
               </button>
               <button
                 onClick={handleSavePdf}
-                disabled={loading || !reports}
+                disabled={loading || yahoo.loading || !reports}
                 className="px-6 py-2 bg-gray-800 text-white rounded-md hover:bg-gray-900 disabled:bg-gray-400"
               >
                 PDFで保存
@@ -186,6 +198,15 @@ function CombinedReport() {
               </p>
             </header>
 
+            {/* 媒体合計（Yahoo がある場合のみ） */}
+            {reports.overview && yahoo.data && (
+              <div className="space-y-6">
+                <MediaHeading title="媒体合計（Google ＋ Yahoo!）" />
+                <CombinedView data={combineOverview(reports.overview, yahoo.data.overview)} />
+              </div>
+            )}
+
+            {(yahoo.data || yahoo.error) && <MediaHeading title="Google 広告" pageBreak={Boolean(yahoo.data)} />}
             {reports.monthly && <MonthlyView report={reports.monthly} />}
             {reports.overview && (
               <div className="print:break-before-page">
@@ -212,6 +233,8 @@ function CombinedReport() {
                 <AdGroupView report={reports.adGroup} />
               </div>
             )}
+
+            <YahooSection state={yahoo} part="all" pageBreak />
           </div>
         )}
       </div>

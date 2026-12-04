@@ -3,9 +3,11 @@ import { getDemographicReport } from '@/lib/demographicClient';
 import { getSearchQueryReport } from '@/lib/searchQueryClient';
 import { getAdGroupReport } from '@/lib/adGroupClient';
 import { getExcelReportData } from '@/lib/excelReportClient';
-import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport, ExcelReportData } from '@/types';
+import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport, ExcelReportData, YahooReports } from '@/types';
+import { getYahooReports } from '@/lib/yahooReportClient';
+import { isYahooConfigured } from '@/lib/yahooAdsClient';
 import { cacheTtlFor, getCacheFilePath, readCache, writeCache } from '@/lib/cache';
-import { requireClient } from '@/lib/clientConfig';
+import { findClient, requireClient } from '@/lib/clientConfig';
 
 // 登録済みクライアントか確認してからキャッシュのパスを返す
 // （未登録 ID で古いキャッシュを返したり、任意のファイル名を作ったりしないため）
@@ -324,5 +326,36 @@ export async function generateExcelReportData(
     throw new Error(
       `Failed to generate excel report data: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
+  }
+}
+
+/**
+ * Yahoo!広告（検索広告）の全レポート。
+ * data/clients.json に yahooAccountId がない、または .env.local に Yahoo の認証情報がなければ null
+ */
+export async function generateYahooReports(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<YahooReports | null> {
+  const client = await findClient(customerId);
+  if (!client?.yahooAccountId || !isYahooConfigured()) return null;
+
+  const cacheFilePath = await cachePath('yahoo', customerId, year, month);
+  const cached = readCache<YahooReports>(cacheFilePath, cacheTtlFor(year, month));
+  if (cached) {
+    console.log('Cache hit: yahoo reports');
+    return cached;
+  }
+
+  console.log('Cache miss: fetching from Yahoo!広告 API');
+  try {
+    const data = await getYahooReports(client.customerId, client.yahooAccountId, client.yahooBaseAccountId, year, month);
+    const report: YahooReports = { ...data, generatedAt: new Date().toISOString() };
+    writeCache(cacheFilePath, report);
+    return report;
+  } catch (error) {
+    console.error('Error generating yahoo reports:', error);
+    throw new Error(`Failed to generate yahoo reports: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }

@@ -5,9 +5,12 @@ import {
   DailyReport,
   DemographicReport,
   ExcelReportData,
+  LocationMetrics,
   ReportMetrics,
   SearchQueryReport,
+  YahooReports,
 } from '@/types';
+import { combineOverview, CombinedOverview } from '@/services/combine';
 import { addCharts, ChartSpec } from '@/lib/excelCharts';
 import { AGE_ORDER, getAgeLabel, getDayOfWeekLabel, getGenderLabel, getMatchTypeLabel } from '@/lib/format';
 
@@ -221,6 +224,19 @@ const ZERO: CommonMetrics = {
   roas: 0,
 };
 
+// 1媒体分のシート（月別要約〜広告グループ）を作るための入力
+interface MediaSheetsInput {
+  name: string; // シートのタイトルに入れる媒体名
+  prefix: string; // シート名の頭（Yahoo があるときは "G " / "Y "）
+  data: ExcelReportData; // 月別要約・デバイス別・キャンペーン要約
+  daily: DailyReport;
+  demographic?: DemographicReport; // 性別・年齢（Yahoo 検索広告にはない）
+  locations: LocationMetrics[];
+  searchQuery: SearchQueryReport;
+  adGroup: AdGroupReport;
+  isGoogle: boolean; // P-MAX の注記を出すか
+}
+
 // 月次画面・まとめて PDF と同じ明細（日別・デモグラフィック・検索クエリ・広告グループ）
 export interface ExcelDetailData {
   daily: DailyReport;
@@ -231,26 +247,122 @@ export interface ExcelDetailData {
 
 /**
  * Excel レポートを生成
- * 月別要約・デバイス別・キャンペーン要約 ＋ 日別・曜日別・時間帯別・性別・年齢別・地域別・検索クエリ・広告グループ
+ * Google：月別要約・デバイス別・キャンペーン要約・日別・曜日別・時間帯別・性別・年齢別・地域別・検索クエリ・広告グループ
+ * Yahoo があれば、先頭に媒体合計（媒体別・合計の月別要約）、末尾に Yahoo の各シート（性別・年齢別を除く）を追加
  */
-export async function generateExcelReport(data: ExcelReportData, details: ExcelDetailData): Promise<Buffer> {
+export async function generateExcelReport(
+  data: ExcelReportData,
+  details: ExcelDetailData,
+  yahoo?: YahooReports | null
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Ads Report Generator';
   workbook.created = new Date(data.generatedAt);
 
-  const target = `${data.year}年${data.month}月`;
   const customer = data.customerName ? `${data.customerName}（${data.customerId}）` : data.customerId;
   const subtitle = (period: string) =>
     `${customer}　対象期間：${period}　作成：${new Date(data.generatedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}`;
   const charts: ChartSpec[] = [];
 
+  if (yahoo) addCombinedSheets(workbook, charts, subtitle, combineOverview(data, yahoo.overview));
+
+  addMediaSheets(workbook, charts, subtitle, {
+    name: 'Google 広告',
+    prefix: yahoo ? 'G ' : '',
+    data,
+    daily: details.daily,
+    demographic: details.demographic,
+    locations: details.demographic.locationData,
+    searchQuery: details.searchQuery,
+    adGroup: details.adGroup,
+    isGoogle: true,
+  });
+
+  if (yahoo) {
+    addMediaSheets(workbook, charts, subtitle, {
+      name: 'Yahoo!広告（検索）',
+      prefix: 'Y ',
+      data: yahoo.overview,
+      daily: yahoo.daily,
+      locations: yahoo.locations,
+      searchQuery: yahoo.searchQuery,
+      adGroup: yahoo.adGroup,
+      isGoogle: false,
+    });
+  }
+
+
+  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+  return addCharts(buffer, charts);
+}
+
+// 媒体合計：対象月の媒体別（Google / Yahoo / 合計）と、合算の月別要約
+function addCombinedSheets(
+  workbook: ExcelJS.Workbook,
+  charts: ChartSpec[],
+  subtitle: (period: string) => string,
+  combined: CombinedOverview
+) {
+  const target = `${combined.year}年${combined.month}月`;
+  const [google, yahoo, total] = combined.byMedia;
+  writeTableSheet(workbook.addWorksheet('媒体別'), {
+    title: '媒体別（Google 広告 ＋ Yahoo!広告）',
+    subtitle: subtitle(target),
+    labelHeaders: ['媒体'],
+    labelWidths: [20],
+    columns: SUMMARY_COLUMNS,
+    rows: [
+      { labels: [google.media], metrics: google },
+      { labels: [yahoo.media], metrics: yahoo },
+      { labels: ['合計'], metrics: total, isTotal: true },
+    ],
+    notes: [NOTE_SCOPE, NOTE_TOP_IMPRESSION, '※ 合計の上部表示率は両媒体の表示回数で加重平均'],
+  });
+
+  const ws = workbook.addWorksheet('合計 月別要約');
+  const labels = combined.monthly.map((m) => m.month.replace('-', '/'));
+  const t = writeTableSheet(ws, {
+    title: '媒体合計 月別要約（直近12ヶ月）',
+    subtitle: subtitle(`${labels[0]}〜${labels[labels.length - 1]}`),
+    labelHeaders: ['月'],
+    labelWidths: [12],
+    columns: SUMMARY_COLUMNS,
+    rows: [
+      ...combined.monthly.map((m, i) => ({ labels: [labels[i]], metrics: m })),
+      { labels: ['合計'], metrics: combined.monthlyTotal, isTotal: true },
+    ],
+    notes: ['※ Google 広告と Yahoo!広告（検索）の合計', NOTE_SCOPE],
+  });
+  charts.push(
+    costAndConversionsChart(
+      ws,
+      t,
+      '媒体合計 広告費用・CV数の推移',
+      labels,
+      combined.monthly.map((m) => m.cost),
+      combined.monthly.map((m) => m.conversions)
+    )
+  );
+}
+
+// 1媒体分のシート
+function addMediaSheets(
+  workbook: ExcelJS.Workbook,
+  charts: ChartSpec[],
+  subtitle: (period: string) => string,
+  media: MediaSheetsInput
+) {
+  const { data } = media;
+  const target = `${data.year}年${data.month}月`;
+  const sheet = (name: string) => workbook.addWorksheet(media.prefix + name);
+
   // ===== 月別要約 =====
-  const ws1 = workbook.addWorksheet('月別要約');
+  const ws1 = sheet('月別要約');
   const first = data.monthly[0]?.month.replace('-', '/') ?? '';
   const last = data.monthly[data.monthly.length - 1]?.month.replace('-', '/') ?? '';
   const monthLabels = data.monthly.map((m) => m.month.replace('-', '/'));
   const t1 = writeTableSheet(ws1, {
-    title: 'Google 広告 月別要約（直近12ヶ月）',
+    title: `${media.name} 月別要約（直近12ヶ月）`,
     subtitle: subtitle(`${first}〜${last}`),
     labelHeaders: ['月'],
     labelWidths: [12],
@@ -273,9 +385,9 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   );
 
   // ===== デバイス別 =====
-  const ws2 = workbook.addWorksheet('デバイス別');
+  const ws2 = sheet('デバイス別');
   const t2 = writeTableSheet(ws2, {
-    title: 'Google 広告 デバイス別',
+    title: `${media.name} デバイス別`,
     subtitle: subtitle(target),
     labelHeaders: ['デバイス'],
     labelWidths: [12],
@@ -307,9 +419,9 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   }
 
   // ===== キャンペーン要約 =====
-  const ws3 = workbook.addWorksheet('キャンペーン要約');
+  const ws3 = sheet('キャンペーン要約');
   writeTableSheet(ws3, {
-    title: 'Google 広告 キャンペーン要約（ROAS 上位10件）',
+    title: `${media.name} キャンペーン要約（ROAS 上位10件）`,
     subtitle: subtitle(target),
     labelHeaders: ['キャンペーン名'],
     labelWidths: [40],
@@ -319,8 +431,8 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   });
 
   // ===== 日別（実績のない日も 0 で出す） =====
-  const { daily } = details;
-  const ws4 = workbook.addWorksheet('日別');
+  const { daily } = media;
+  const ws4 = sheet('日別');
   const daysInMonth = new Date(data.year, data.month, 0).getDate();
   const byDate = new Map(daily.dailyData.map((d) => [d.date, d]));
   const days = Array.from({ length: daysInMonth }, (_, i) => {
@@ -329,7 +441,7 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
     return { label: `${data.month}/${i + 1}（${dow}）`, metrics: byDate.get(date) ?? ZERO };
   });
   const t4 = writeTableSheet(ws4, {
-    title: 'Google 広告 日別',
+    title: `${media.name} 日別`,
     subtitle: subtitle(target),
     labelHeaders: ['日付'],
     labelWidths: [14],
@@ -350,9 +462,9 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   );
 
   // ===== 曜日別 =====
-  const ws5 = workbook.addWorksheet('曜日別');
+  const ws5 = sheet('曜日別');
   const t5 = writeTableSheet(ws5, {
-    title: 'Google 広告 曜日別',
+    title: `${media.name} 曜日別`,
     subtitle: subtitle(target),
     labelHeaders: ['曜日'],
     labelWidths: [10],
@@ -375,10 +487,10 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   );
 
   // ===== 時間帯別（0〜23 時をすべて出す） =====
-  const ws6 = workbook.addWorksheet('時間帯別');
+  const ws6 = sheet('時間帯別');
   const hourLabels = daily.hourOfDayData.map((h) => `${h.hour}時台`);
   const t6 = writeTableSheet(ws6, {
-    title: 'Google 広告 時間帯別',
+    title: `${media.name} 時間帯別`,
     subtitle: subtitle(target),
     labelHeaders: ['時間帯'],
     labelWidths: [10],
@@ -401,47 +513,49 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
     )
   );
 
-  // ===== 性別・年齢別・地域別 =====
-  const { demographic } = details;
-  writeTableSheet(workbook.addWorksheet('性別'), {
-    title: 'Google 広告 性別（デバイス別）',
-    subtitle: subtitle(target),
-    labelHeaders: ['性別（デバイス）'],
-    labelWidths: [20],
-    columns: DETAIL_COLUMNS,
-    rows: demographic.genderData.map((g) => ({ labels: [getGenderLabel(g.gender)], metrics: g })),
-    notes: [NOTE_NO_PMAX, NOTE_SCOPE],
-  });
+  // ===== 性別・年齢別（Google のみ）・地域別 =====
+  const { demographic } = media;
+  if (demographic) {
+    writeTableSheet(sheet('性別'), {
+      title: `${media.name} 性別（デバイス別）`,
+      subtitle: subtitle(target),
+      labelHeaders: ['性別（デバイス）'],
+      labelWidths: [20],
+      columns: DETAIL_COLUMNS,
+      rows: demographic.genderData.map((g) => ({ labels: [getGenderLabel(g.gender)], metrics: g })),
+      notes: [NOTE_NO_PMAX, NOTE_SCOPE],
+    });
 
-  const ages = [...demographic.ageData].sort((a, b) => AGE_ORDER.indexOf(a.ageRange) - AGE_ORDER.indexOf(b.ageRange));
-  writeTableSheet(workbook.addWorksheet('年齢別'), {
-    title: 'Google 広告 年齢別',
-    subtitle: subtitle(target),
-    labelHeaders: ['年齢層'],
-    labelWidths: [12],
-    columns: DETAIL_COLUMNS,
-    rows: ages.map((a) => ({ labels: [getAgeLabel(a.ageRange)], metrics: a })),
-    notes: [NOTE_NO_PMAX, NOTE_SCOPE],
-  });
+    const ages = [...demographic.ageData].sort((a, b) => AGE_ORDER.indexOf(a.ageRange) - AGE_ORDER.indexOf(b.ageRange));
+    writeTableSheet(sheet('年齢別'), {
+      title: `${media.name} 年齢別`,
+      subtitle: subtitle(target),
+      labelHeaders: ['年齢層'],
+      labelWidths: [12],
+      columns: DETAIL_COLUMNS,
+      rows: ages.map((a) => ({ labels: [getAgeLabel(a.ageRange)], metrics: a })),
+      notes: [NOTE_NO_PMAX, NOTE_SCOPE],
+    });
+  }
 
-  writeTableSheet(workbook.addWorksheet('地域別'), {
-    title: 'Google 広告 地域別（広告費上位20件）',
+  writeTableSheet(sheet('地域別'), {
+    title: `${media.name} 地域別（広告費上位20件）`,
     subtitle: subtitle(target),
     labelHeaders: ['地域'],
     labelWidths: [12],
     columns: DETAIL_COLUMNS,
-    rows: demographic.locationData.map((l) => ({ labels: [l.location], metrics: l })),
+    rows: media.locations.map((l) => ({ labels: [l.location], metrics: l })),
     notes: ['※ ユーザーの所在地（都道府県）別。広告費の多い順に上位20件', NOTE_SCOPE],
   });
 
   // ===== 検索クエリ =====
-  writeTableSheet(workbook.addWorksheet('検索クエリ'), {
-    title: 'Google 広告 検索クエリ（広告費上位50件）',
+  writeTableSheet(sheet('検索クエリ'), {
+    title: `${media.name} 検索クエリ（広告費上位50件）`,
     subtitle: subtitle(target),
     labelHeaders: ['検索クエリ', 'マッチタイプ'],
     labelWidths: [36, 14],
     columns: DETAIL_COLUMNS,
-    rows: details.searchQuery.searchQueries.map((q) => ({
+    rows: media.searchQuery.searchQueries.map((q) => ({
       labels: [q.searchTerm, getMatchTypeLabel(q.matchType)],
       metrics: q,
     })),
@@ -449,16 +563,14 @@ export async function generateExcelReport(data: ExcelReportData, details: ExcelD
   });
 
   // ===== 広告グループ =====
-  writeTableSheet(workbook.addWorksheet('広告グループ'), {
-    title: 'Google 広告 広告グループ別（広告費の多い順）',
+  writeTableSheet(sheet('広告グループ'), {
+    title: `${media.name} 広告グループ別（広告費の多い順）`,
     subtitle: subtitle(target),
     labelHeaders: ['キャンペーン名', '広告グループ名'],
     labelWidths: [30, 30],
     columns: DETAIL_COLUMNS,
-    rows: details.adGroup.adGroups.map((g) => ({ labels: [g.campaignName, g.adGroupName], metrics: g })),
-    notes: ['※ P-MAX キャンペーンは広告グループがないため含まない', NOTE_SCOPE],
+    rows: media.adGroup.adGroups.map((g) => ({ labels: [g.campaignName, g.adGroupName], metrics: g })),
+    notes: media.isGoogle ? ['※ P-MAX キャンペーンは広告グループがないため含まない', NOTE_SCOPE] : [NOTE_SCOPE],
   });
 
-  const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
-  return addCharts(buffer, charts);
 }

@@ -6,7 +6,8 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "yahoo:auth": "tsx --env-file-if-exists=.env.local scripts/yahoo-auth.ts"
   },
   "dependencies": {
     "date-fns": "^4.1.0",

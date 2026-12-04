@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
 import DailyView from '@/components/reports/DailyView';
+import MediaHeading from '@/components/reports/MediaHeading';
+import YahooSection from '@/components/reports/YahooSection';
+import { useYahooReports } from '@/components/reports/useYahooReports';
 import Link from 'next/link';
 import { DailyReport } from '@/types';
 
@@ -17,6 +20,7 @@ export default function DailyReportPage() {
 
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<DailyReport | null>(null);
+  const { yahoo, loadYahoo } = useYahooReports();
   const [error, setError] = useState<string | null>(null);
 
   // Get available months (current month and earlier)
@@ -34,6 +38,7 @@ export default function DailyReportPage() {
   };
 
   const handleGenerateReport = async () => {
+    loadYahoo(customerId, year, month);
     setLoading(true);
     setError(null);
     setReport(null);
@@ -137,7 +142,15 @@ export default function DailyReportPage() {
         )}
 
         {/* Report Display */}
-        {report && <DailyView report={report} />}
+        <div className="space-y-8">
+          {report && (
+            <div className="space-y-6">
+              {(yahoo.data || yahoo.loading || yahoo.error) && <MediaHeading title="Google 広告" />}
+              <DailyView report={report} />
+            </div>
+          )}
+          <YahooSection state={yahoo} part="daily" />
+        </div>
       </div>
     </div>
   );

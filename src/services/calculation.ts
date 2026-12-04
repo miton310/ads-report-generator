@@ -28,3 +28,35 @@ export function hasActivity(m: { impressions: number; clicks: number; cost: numb
 export function emptyBaseMetrics(): BaseMetrics {
   return { impressions: 0, clicks: 0, cost: 0, conversions: 0, revenue: 0, topImpressionPercentage: 0 };
 }
+
+// 2つの基礎値を合算（上部表示率は表示回数で加重平均）
+export function addBase(a: BaseMetrics, b: BaseMetrics): BaseMetrics {
+  const impressions = a.impressions + b.impressions;
+  return {
+    impressions,
+    clicks: a.clicks + b.clicks,
+    cost: a.cost + b.cost,
+    conversions: a.conversions + b.conversions,
+    revenue: a.revenue + b.revenue,
+    topImpressionPercentage:
+      impressions > 0
+        ? (a.topImpressionPercentage * a.impressions + b.topImpressionPercentage * b.impressions) / impressions
+        : 0,
+  };
+}
+
+export function sumBase(items: BaseMetrics[]): BaseMetrics {
+  return items.reduce(addBase, emptyBaseMetrics());
+}
+
+// 計算指標付きの値から基礎値だけを取り出す
+export function toBaseMetrics(m: BaseMetrics): BaseMetrics {
+  return {
+    impressions: m.impressions,
+    clicks: m.clicks,
+    cost: m.cost,
+    conversions: m.conversions,
+    revenue: m.revenue,
+    topImpressionPercentage: m.topImpressionPercentage,
+  };
+}

@@ -1,7 +1,7 @@
 ## プロジェクト概要
 
 **プロジェクト名**：Ads Report Generator
-**説明**：Google 広告のクライアント別レポートを画面表示・Excel 出力する社内ツール（Yahoo 広告は未対応）
+**説明**：Google 広告・Yahoo!広告（検索広告）のクライアント別レポートを画面表示・Excel 出力する社内ツール（Yahoo は設定したクライアントのみ）
 **技術スタック**：Next.js 16（App Router / Turbopack）+ React 19 + TypeScript + Tailwind CSS 4 + google-ads-api 26 + exceljs + jszip
 **パッケージマネージャー**：**pnpm のみ**（npm / yarn で入れるとロックファイルが増えるので使わない）
 **データ保存**：DB なし。クライアント設定は `data/clients.json`、API 取得結果は `.cache/reports/` に JSON キャッシュ
@@ -17,6 +17,9 @@
 - **Excel 出力**：月次画面の「Excel ダウンロード」で 11 シート構成の Excel を生成（画面・まとめて PDF と同じ内容。下記）
 - **まとめて PDF**：月次画面の「まとめてPDF」で `/report` を開き、1クライアント・1ヶ月分の全レポートを1ページに並べる。「PDFで保存」でブラウザの印刷（A4 横）から PDF にする（サーバー側で PDF は生成しない）
 - **グラフ**：画面のグラフは自前の HTML/CSS 部品（`src/components/charts/`）。印刷にもそのまま出る
+- **Yahoo!広告（検索広告のみ）**：`data/clients.json` に `yahooAccountId` があり、`.env.local` に Yahoo の認証情報があるクライアントだけ、各画面・まとめて PDF・Excel に「Google 広告」「Yahoo!広告」の媒体別セクションと、月次画面の先頭に**媒体合算**（媒体別の比較＋合計の12ヶ月推移・デバイス別）を出す。設定がなければ従来どおり Google のみ
+  - Yahoo の検索広告には性別・年齢のレポートがないため、デモグラフィックは地域別のみ
+  - キャンペーン・検索クエリ・広告グループは媒体ごとに表示（合算しない）
 
 ### 画面
 
@@ -35,12 +38,20 @@
 |---|---|
 | `GET /api/clients` | クライアント一覧（プルダウン用） |
 | `GET /api/reports?customerId&year&month` | 月次レポート（JSON） |
-| `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx、11 シート） |
+| `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx、Google のみ 11 シート／Yahoo あり 22 シート） |
+| `GET /api/yahoo-ads/auth` → `/api/yahoo-ads/callback` | Yahoo!広告 API の認可（初回のみ。リフレッシュトークンを HTML で表示。`{success}` 形式の例外） |
+| `GET /api/reports/yahoo?customerId&year&month` | Yahoo!広告の全レポート（月次・12ヶ月・日別・検索クエリ・広告グループ・地域）。Yahoo 未設定のクライアントは `data: null` |
 | `GET /api/reports/daily` `/demographic` `/search-query` `/ad-group` | 各画面のデータ（クエリは同じ） |
 | `GET /api/reports/overview?customerId&year&month` | Excel と同じデータ（12ヶ月・デバイス別・上位10件）を JSON で |
 | `GET /api/reports/hourly?customerId` | 直近30日の時間帯別（現在どの画面からも未使用） |
 
-### 出力内容（Excel：Google 広告のみ。Yahoo 広告は未対応）
+### 出力内容（Excel）
+
+**Yahoo!広告があるクライアントのシート構成**（ない場合は下記シート1〜11 のみで、接頭辞なし）
+- `媒体別`：対象月の Google / Yahoo / 合計（表のみ。合計の上部表示率は表示回数で加重平均）
+- `合計 月別要約`：両媒体を足した12ヶ月推移（表＋グラフ）
+- `G 月別要約` 〜 `G 広告グループ`：Google 広告のシート1〜11
+- `Y 月別要約` 〜 `Y 広告グループ`：Yahoo!広告のシート1〜11 から性別・年齢別を除いた 9 シート
 
 **共通ルール**
 - 対象月：画面で指定した年月（既定は前月）
@@ -108,6 +119,13 @@ GOOGLE_ADS_REFRESH_TOKEN="1//..."
 GOOGLE_ADS_CUSTOMER_IDS="1234567890"   # data/clients.json がない場合のみ使用（カンマ区切り）
 CACHE_TTL=3600000                      # 任意。直近の月のキャッシュ有効期限（ミリ秒、既定 1 時間）
 CACHE_TTL_SETTLED=604800000            # 任意。確定した月（末日から35日経過）の有効期限（ミリ秒、既定 7 日）
+
+# Yahoo!広告（使う場合のみ。3 つそろっていないと Yahoo は出さない）
+YAHOO_ADS_CLIENT_ID="..."
+YAHOO_ADS_CLIENT_SECRET="..."
+YAHOO_ADS_REFRESH_TOKEN="..."          # pnpm yahoo:auth で取得
+YAHOO_ADS_API_VERSION="v20"            # 任意。既定 v20
+YAHOO_ADS_REDIRECT_URI="..."          # 任意。アプリ登録時のリダイレクト URI（既定 http://localhost:3000/api/yahoo-ads/callback）
 ```
 
 - 認証情報は 1 組（1 つの Google ユーザー）で全クライアント共通。そのユーザーが各広告アカウントに直接、または MCC 経由でアクセスできる必要がある
@@ -118,13 +136,16 @@ CACHE_TTL_SETTLED=604800000            # 任意。確定した月（末日から
 ```json
 [
   { "customerId": "1234567890", "name": "クライアントA" },
-  { "customerId": "2345678901", "name": "クライアントB", "loginCustomerId": "9876543210" }
+  { "customerId": "2345678901", "name": "クライアントB", "loginCustomerId": "9876543210" },
+  { "customerId": "3456789012", "name": "クライアントC", "yahooAccountId": "1234567" }
 ]
 ```
 
 - `customerId`：Google 広告の顧客 ID（ハイフンあり・なしどちらでも可）
 - `name`：プルダウンの表示名
 - `loginCustomerId`：**MCC 経由でしかアクセスできない場合のみ** MCC の ID を書く。直接アクセスできるなら省略
+- `yahooAccountId`：Yahoo!広告（検索広告）のアカウント ID。書いたクライアントだけ Yahoo を出す（`pnpm yahoo:auth accounts` で一覧を確認できる）
+- `yahooBaseAccountId`：Yahoo を **MCC 経由でしかアクセスできない場合のみ** MCC のアカウント ID（API の `x-z-base-account-id`）
 - 保存すれば再起動なしで反映される
 - 実装：`src/lib/clientConfig.ts`
 
@@ -139,6 +160,18 @@ CACHE_TTL_SETTLED=604800000            # 任意。確定した月（末日から
 - 対処：`pnpm add google-ads-api@latest` → `pnpm exec tsc --noEmit` → 各画面と Excel を実データで確認
 - 2026-12 時点：google-ads-api 26.1.0（API v26）
 
+### Yahoo!広告 API（検索広告 API）
+
+- 準備：
+  1. 広告管理ツールの「ツール」→「LINEヤフー広告 API 利用申請」から申請する（MCC の管理者権限があるビジネス ID）
+  2. 「アプリケーション管理」（https://connect-business.yahoo.co.jp/cooperation ）でアプリを登録し、リダイレクト URI を `http://localhost:3000/api/yahoo-ads/callback` にする（認可 URL の値と完全一致しないと認可画面が「システムエラー」になる）
+  3. 表示されたクライアント ID・シークレットを `.env.local` に書き、`pnpm dev` を起動してブラウザで `http://localhost:3000/api/yahoo-ads/auth` を開く → 同意すると `/api/yahoo-ads/callback` にリフレッシュトークンとアカウント一覧が表示される
+- リフレッシュトークンは期限なし（認可を取り消すまで有効）。アクセストークン（1時間）は自動で取り直す
+- クライアント ID は**6ヶ月 API を使わないと失効**することがある
+- API は約半年ごとに新バージョン、各バージョンは約1年で終了。終了したら `YAHOO_ADS_API_VERSION` を上げてフィールド名の変更がないか確認する（2026-12 時点：v20）
+- レポートは ReportDefinitionService の add → get（完了待ち）→ download（CSV）→ remove。1回の取得で 5 本のレポートを並列で作る（実装：`src/lib/yahooAdsClient.ts`・`src/lib/yahooReportClient.ts`）
+- 仕様：https://ads-developers.yahoo.co.jp/developercenter/ja/ ／ https://github.com/yahoojp-marketing/ads-search-api-documents
+
 ### 依存パッケージの脆弱性
 - `pnpm audit --prod` で確認し、`pnpm audit --fix` で間接依存の修正版を `pnpm-workspace.yaml` の `overrides` に追加する（google-ads-api・exceljs が古い axios・brace-expansion などを使っているため）
 - override で大きなバージョンをまたぐもの（例：exceljs の uuid 8 → 11）は、Excel 出力など実際に動かして確認する
@@ -152,6 +185,7 @@ pnpm dev           # 開発サーバー（http://localhost:3000。127.0.0.1 の�
 pnpm build         # 本番ビルド
 pnpm lint          # ESLint
 pnpm exec tsc --noEmit   # 型チェック
+pnpm yahoo:auth    # Yahoo!広告 API の認可手順の表示・アカウント一覧（accounts）（scripts/yahoo-auth.ts）
 ```
 
 ---
@@ -164,6 +198,7 @@ ads-report-generator/
 ├── data/clients.json           # クライアント設定（Git 管理外）
 ├── .cache/reports/             # API 取得結果のキャッシュ（Git 管理外）
 ├── pnpm-workspace.yaml         # pnpm のビルドスクリプト許可設定 + overrides（脆弱性のある間接依存の修正版を強制）
+├── scripts/yahoo-auth.ts       # Yahoo!広告 API の認可（pnpm yahoo:auth）
 └── src/
     ├── app/
     │   ├── page.tsx                    # 月次レポート + Excel ダウンロード
@@ -171,13 +206,15 @@ ads-report-generator/
     │   ├── report/page.tsx             # まとめて PDF（全レポートを1ページに）
     │   └── api/
     │       ├── clients/route.ts        # クライアント一覧
-    │       └── reports/
-    │           ├── route.ts            # 月次（GET）/ Excel（POST）
-    │           └── daily/ demographic/ search-query/ ad-group/ overview/ hourly/
+    │       ├── reports/
+    │       │   ├── route.ts            # 月次（GET）/ Excel（POST）
+    │       │   └── daily/ demographic/ search-query/ ad-group/ overview/ hourly/ yahoo/
+    │       └── yahoo-ads/auth/ callback/   # Yahoo!広告 API の認可（初回のみ）
     ├── components/
     │   ├── ClientSelector.tsx          # クライアント選択プルダウン
     │   ├── charts/                     # 縦棒・横棒・構成比の帯グラフ（theme.ts に配色）
     │   └── reports/                    # 各レポートの表示部品（各画面と /report で共用）
+    │                                   #   CombinedView（媒体合算）・YahooSection / useYahooReports（Yahoo の表示と取得）
     ├── lib/
     │   ├── clientConfig.ts             # data/clients.json の読み込み
     │   ├── format.ts                   # 画面表示の書式・日本語ラベル（デバイス・曜日・性別・年齢・マッチタイプ）
@@ -188,10 +225,13 @@ ads-report-generator/
     │   ├── excelReportClient.ts        # Excel シート1〜3 用のデータ取得（シート4〜11 は各画面と同じ取得処理）
     │   ├── excelGenerator.ts           # Excel 生成（exceljs）
     │   ├── excelCharts.ts              # xlsx にネイティブグラフを追記（jszip + DrawingML）
+    │   ├── yahooAdsClient.ts           # Yahoo!広告 API（OAuth・レポートの作成→ダウンロード・CSV 解析）
+    │   ├── yahooReportClient.ts        # Yahoo の CSV を Google と同じ型（月次・12ヶ月・日別など）に変換
     │   └── cache.ts                    # JSON ファイルキャッシュ
     ├── services/
-    │   ├── reportService.ts            # キャッシュ確認 → API 取得 → 保存
+    │   ├── reportService.ts            # キャッシュ確認 → API 取得 → 保存（Yahoo は generateYahooReports、キャッシュ種別 yahoo）
     │   ├── calculation.ts              # 計算式
+    │   ├── combine.ts                  # Google ＋ Yahoo の合算（媒体別・12ヶ月・デバイス別）
     │   └── hourlyReportService.ts      # 直近30日の時間帯別
     └── types/index.ts                  # 型定義
 ```
@@ -204,7 +244,10 @@ ads-report-generator/
                                    │ （有効期限は対象月で変わる：末日から35日以内は 1 時間、それ以降は 7 日。コンバージョンが後から計上されるため）
                                    ▼
                               lib/*Client.ts ──GAQL──▶ Google Ads API
+                              lib/yahooReportClient.ts ──レポート CSV──▶ Yahoo!広告 検索広告 API
 ```
+
+Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Google の表示を待たせない。1 回の取得で全画面分をまとめてキャッシュする。
 
 ---
 
@@ -244,9 +287,13 @@ ads-report-generator/
 - 毎月初めに全クライアント分の PDF・Excel を自動作成
 - 複数クライアントの Excel 一括ダウンロード
 
-### 未実装
-- **Yahoo 広告**：未対応。以下は空ファイルのまま（作らないなら削除する）
-  - `src/lib/yahooAdsClient.ts`、`src/lib/fileStore.ts`、`src/services/dataAggregation.ts`、`scripts/setup-initial-data.ts`
+### Yahoo!広告：実データで未確認（2026-12-04 実装。擬似データでのみ動作確認）
+- 上部表示率（`TOP_IMPRESSION_PERCENTAGE`）の単位：値が 1 を超えたら % とみなして 1/100 している
+- CSV の日付（`DAY`・`MONTH`）・都道府県（`PREFECTURE`）・デバイス・マッチタイプの表記
+- `BaseAccountService/get`（`pnpm yahoo:auth accounts`）を `x-z-base-account-id` なしで呼べるか
+- 管理画面の合計（費用・CV）と一致するか
+- 検索広告のみ。ディスプレイ広告は未対応
 
 ### 仕様上の制約
 - 性別・年齢・広告グループは P-MAX キャンペーンの実績を含まない（API の gender_view / age_range_view / ad_group に P-MAX が出ないため）。アカウント合計より小さくなるのは仕様
+- Yahoo!広告の検索広告には性別・年齢のレポートがない

@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
 import DemographicView from '@/components/reports/DemographicView';
+import MediaHeading from '@/components/reports/MediaHeading';
+import YahooSection from '@/components/reports/YahooSection';
+import { useYahooReports } from '@/components/reports/useYahooReports';
 import Link from 'next/link';
 import { DemographicReport } from '@/types';
 
@@ -17,6 +20,7 @@ export default function DemographicsPage() {
 
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<DemographicReport | null>(null);
+  const { yahoo, loadYahoo } = useYahooReports();
   const [error, setError] = useState<string | null>(null);
 
   // 過去の月のみ表示
@@ -34,6 +38,7 @@ export default function DemographicsPage() {
   };
 
   const handleGenerateReport = async () => {
+    loadYahoo(customerId, year, month);
     setLoading(true);
     setError(null);
     setReport(null);
@@ -138,7 +143,15 @@ export default function DemographicsPage() {
         )}
 
         {/* Report Display */}
-        {report && <DemographicView report={report} />}
+        <div className="space-y-8">
+          {report && (
+            <div className="space-y-6">
+              {(yahoo.data || yahoo.loading || yahoo.error) && <MediaHeading title="Google 広告" />}
+              <DemographicView report={report} />
+            </div>
+          )}
+          <YahooSection state={yahoo} part="demographic" />
+        </div>
       </div>
     </div>
   );

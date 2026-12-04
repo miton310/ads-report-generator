@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
 import SearchQueryView from '@/components/reports/SearchQueryView';
+import MediaHeading from '@/components/reports/MediaHeading';
+import YahooSection from '@/components/reports/YahooSection';
+import { useYahooReports } from '@/components/reports/useYahooReports';
 import Link from 'next/link';
 import { SearchQueryReport } from '@/types';
 
@@ -14,9 +17,11 @@ export default function SearchQueryPage() {
   const [month, setMonth] = useState(lastMonth.getMonth() + 1);
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<SearchQueryReport | null>(null);
+  const { yahoo, loadYahoo } = useYahooReports();
   const [error, setError] = useState<string | null>(null);
 
   const handleGenerateReport = async () => {
+    loadYahoo(customerId, year, month);
     setLoading(true);
     setError(null);
     setReport(null);
@@ -119,7 +124,15 @@ export default function SearchQueryPage() {
           </div>
         )}
 
-        {report && <SearchQueryView report={report} />}
+        <div className="space-y-8">
+          {report && (
+            <div className="space-y-6">
+              {(yahoo.data || yahoo.loading || yahoo.error) && <MediaHeading title="Google 広告" />}
+              <SearchQueryView report={report} />
+            </div>
+          )}
+          <YahooSection state={yahoo} part="search-query" />
+        </div>
       </div>
     </div>
   );
