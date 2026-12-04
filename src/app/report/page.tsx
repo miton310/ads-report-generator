@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import ClientSelector from '@/components/ClientSelector';
 import MonthlyView from '@/components/reports/MonthlyView';
+import { comparisonOf } from '@/services/comparison';
 import OverviewView from '@/components/reports/OverviewView';
 import DailyView from '@/components/reports/DailyView';
 import DemographicView from '@/components/reports/DemographicView';
@@ -207,7 +208,12 @@ function CombinedReport() {
             )}
 
             {(yahoo.data || yahoo.error) && <MediaHeading title="Google 広告" pageBreak={Boolean(yahoo.data)} />}
-            {reports.monthly && <MonthlyView report={reports.monthly} />}
+            {reports.monthly && (
+              <MonthlyView
+                report={reports.monthly}
+                comparison={reports.overview ? comparisonOf(reports.overview) : undefined}
+              />
+            )}
             {reports.overview && (
               <div className="print:break-before-page">
                 <OverviewView data={reports.overview} />

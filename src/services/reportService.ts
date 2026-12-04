@@ -269,7 +269,8 @@ export async function generateExcelReportData(
 ): Promise<ExcelReportData> {
   const cacheFilePath = await cachePath('excel', customerId, year, month);
   const cached = readCache<ExcelReportData>(cacheFilePath, cacheTtlFor(year, month));
-  if (cached) {
+  // 前年同月（2026-12 追加）のない古いキャッシュは取り直す
+  if (cached?.sameMonthLastYear) {
     console.log('Cache hit: excel report');
     return cached;
   }
@@ -309,7 +310,7 @@ export async function generateYahooReports(
 
   const cacheFilePath = await cachePath('yahoo', customerId, year, month);
   const cached = readCache<YahooReports>(cacheFilePath, cacheTtlFor(year, month));
-  if (cached) {
+  if (cached?.overview?.sameMonthLastYear) {
     console.log('Cache hit: yahoo reports');
     return cached;
   }

@@ -5,6 +5,8 @@ import SegmentedBar from '@/components/charts/SegmentedBar';
 import { SERIES } from '@/components/charts/theme';
 import { Card, Column, ReportTable } from './ReportTable';
 import OverviewView, { excelMetricColumns } from './OverviewView';
+import SummaryTiles from './SummaryTiles';
+import { comparisonOf } from '@/services/comparison';
 
 const MEDIA_COLORS: Record<string, string> = {
   'Google 広告': SERIES[0],
@@ -22,6 +24,11 @@ export default function CombinedView({ data }: { data: CombinedOverview }) {
 
   return (
     <div className="space-y-6">
+      <SummaryTiles
+        title={`媒体合計サマリー - ${data.year}年${data.month}月`}
+        current={total}
+        comparison={comparisonOf(data)}
+      />
       <Card
         title={`媒体別（${data.year}年${data.month}月）`}
         chart={

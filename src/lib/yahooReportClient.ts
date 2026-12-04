@@ -139,17 +139,20 @@ export async function getYahooReports(
 
   const range = { startDate: yyyymmdd(monthStart), endDate: yyyymmdd(monthEnd) };
   const trendRange = { startDate: yyyymmdd(trendStart), endDate: range.endDate };
+  // 月別は前年同月（13ヶ月前）から取る（前年同月比用）
+  const monthlyRange = { startDate: yyyymmdd(startOfMonth(subMonths(target, 12))), endDate: range.endDate };
   const [campaignRows, accountRows, queryRows, adGroupRows, geoRows, topMonthRows, topTotalRows] = await Promise.all([
-    request({ reportType: 'CAMPAIGN', fields: CAMPAIGN_FIELDS, ...trendRange }),
+    request({ reportType: 'CAMPAIGN', fields: CAMPAIGN_FIELDS, ...monthlyRange }),
     request({ reportType: 'ACCOUNT', fields: ACCOUNT_FIELDS, ...range }),
     request({ reportType: 'SEARCH_QUERY', fields: QUERY_FIELDS, ...range }),
     request({ reportType: 'ADGROUP', fields: ADGROUP_FIELDS, ...range }),
     request({ reportType: 'GEO', fields: GEO_FIELDS, ...range }),
-    request({ reportType: 'CAMPAIGN', fields: TOP_MONTH_FIELDS, ...trendRange }),
+    request({ reportType: 'CAMPAIGN', fields: TOP_MONTH_FIELDS, ...monthlyRange }),
     request({ reportType: 'CAMPAIGN', fields: TOP_TOTAL_FIELDS, ...trendRange }),
   ]);
 
   const targetKey = format(target, 'yyyy-MM');
+  const lastYearKey = format(subMonths(target, 12), 'yyyy-MM');
 
   // ===== CAMPAIGN：月別・デバイス別・キャンペーン別 =====
   const c = reader(CAMPAIGN_FIELDS);
@@ -348,6 +351,10 @@ export async function getYahooReports(
       devices,
       deviceTotal: summaryMetrics,
       topCampaigns,
+      sameMonthLastYear: {
+        ...calculateMetrics(byMonth.get(lastYearKey)),
+        topImpressionPercentage: topOfMonth(lastYearKey),
+      },
       generatedAt,
     },
     daily: {

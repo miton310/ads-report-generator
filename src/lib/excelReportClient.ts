@@ -57,11 +57,13 @@ export async function getExcelReportData(
   const monthStart = format(new Date(year, month - 1, 1), 'yyyy-MM-dd');
   const monthEnd = format(endOfMonth(new Date(year, month - 1, 1)), 'yyyy-MM-dd');
   const yearStart = format(new Date(year, month - 12, 1), 'yyyy-MM-dd');
+  const lastYearStart = format(new Date(year - 1, month - 1, 1), 'yyyy-MM-dd');
+  const lastYearEnd = format(endOfMonth(new Date(year - 1, month - 1, 1)), 'yyyy-MM-dd');
   const monthKeys = Array.from({ length: 12 }, (_, i) =>
     format(new Date(year, month - 12 + i, 1), 'yyyy-MM')
   );
 
-  const [monthlyRows, monthlyTotalRows, deviceRows, deviceTotalRows, campaignRows] = await Promise.all([
+  const [monthlyRows, monthlyTotalRows, deviceRows, deviceTotalRows, campaignRows, lastYearRows] = await Promise.all([
     customer.query(`
       SELECT segments.month, ${METRICS}
       FROM customer
@@ -82,6 +84,10 @@ export async function getExcelReportData(
       SELECT campaign.id, campaign.name, ${METRICS}
       FROM campaign
       WHERE segments.date BETWEEN '${monthStart}' AND '${monthEnd}'`),
+    customer.query(`
+      SELECT ${METRICS}
+      FROM customer
+      WHERE segments.date BETWEEN '${lastYearStart}' AND '${lastYearEnd}'`),
   ]);
 
   // シート1：月別（実績のない月も 0 で出す）
@@ -126,5 +132,6 @@ export async function getExcelReportData(
     devices,
     deviceTotal: calculateMetrics(sumRows(deviceTotalRows)),
     topCampaigns,
+    sameMonthLastYear: calculateMetrics(sumRows(lastYearRows)),
   };
 }

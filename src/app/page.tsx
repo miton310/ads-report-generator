@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
 import MonthlyView from '@/components/reports/MonthlyView';
+import { comparisonOf } from '@/services/comparison';
 import Link from 'next/link';
 import OverviewView from '@/components/reports/OverviewView';
 import { ExcelReportData, MonthlyReport } from '@/types';
@@ -224,7 +225,7 @@ export default function Home() {
           {report && overview && (
             <div className="space-y-6">
               {(yahoo.data || yahoo.loading || yahoo.error) && <MediaHeading title="Google 広告" />}
-              <MonthlyView report={report} />
+              <MonthlyView report={report} comparison={comparisonOf(overview)} />
               <OverviewView data={overview} />
             </div>
           )}

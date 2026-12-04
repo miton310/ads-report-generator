@@ -9,6 +9,7 @@ export interface CombinedOverview {
   monthlyTotal: ReportMetrics;
   devices: (ReportMetrics & { device: string })[];
   deviceTotal: ReportMetrics;
+  sameMonthLastYear: ReportMetrics;
   // 対象月の媒体別（Google / Yahoo / 合計）
   byMedia: (ReportMetrics & { media: string })[];
 }
@@ -40,6 +41,7 @@ export function combineOverview(google: ExcelReportData, yahoo: ExcelReportData)
     monthlyTotal: add(google.monthlyTotal, yahoo.monthlyTotal),
     devices: DEVICE_ORDER.filter((d) => devices.has(d)).map((d) => ({ device: d, ...calculateMetrics(devices.get(d)!) })),
     deviceTotal: add(google.deviceTotal, yahoo.deviceTotal),
+    sameMonthLastYear: add(google.sameMonthLastYear, yahoo.sameMonthLastYear),
     byMedia: [
       { media: 'Google 広告', ...googleTarget },
       { media: 'Yahoo!広告（検索）', ...yahooTarget },

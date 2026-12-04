@@ -296,6 +296,8 @@ export interface ExcelReportData {
   devices: (ReportMetrics & { device: string })[];
   deviceTotal: ReportMetrics;
   topCampaigns: (ReportMetrics & { campaignId: string; campaignName: string })[];
+  // 前年同月（前年同月比用。12ヶ月推移の範囲外なので別に取る）
+  sameMonthLastYear: ReportMetrics;
   generatedAt: string;
 }
 

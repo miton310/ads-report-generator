@@ -2,6 +2,7 @@ import { YahooReports } from '@/types';
 import { YahooState } from './useYahooReports';
 import MediaHeading from './MediaHeading';
 import MonthlyView from './MonthlyView';
+import { comparisonOf } from '@/services/comparison';
 import OverviewView from './OverviewView';
 import DailyView from './DailyView';
 import SearchQueryView from './SearchQueryView';
@@ -17,7 +18,7 @@ function Content({ data, part }: { data: YahooReports; part: Part }) {
     case 'monthly':
       return (
         <div className="space-y-6">
-          <MonthlyView report={data.monthly} />
+          <MonthlyView report={data.monthly} comparison={comparisonOf(data.overview)} />
           <OverviewView data={data.overview} />
         </div>
       );
@@ -38,7 +39,7 @@ function Content({ data, part }: { data: YahooReports; part: Part }) {
       // まとめて PDF：各レポートを新しいページから
       return (
         <div className="space-y-8 print:space-y-0">
-          <MonthlyView report={data.monthly} />
+          <MonthlyView report={data.monthly} comparison={comparisonOf(data.overview)} />
           {(['overview', 'daily', 'demographic', 'search-query', 'ad-group'] as const).map((p) => (
             <div key={p} className="print:break-before-page">
               {p === 'overview' ? <OverviewView data={data.overview} /> : <Content data={data} part={p} />}

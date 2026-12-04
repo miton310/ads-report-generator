@@ -26,7 +26,8 @@ export default function HBarChart({ title, data, format, color = SERIES[0] }: Pr
       <div className="grid gap-y-1.5 items-center" style={{ gridTemplateColumns: 'max-content 1fr' }}>
         {data.map((d, i) => (
           <div key={i} className="contents">
-            <div className="text-xs pr-3 text-right" style={{ color: INK.secondary }}>
+            {/* 長いラベル（検索クエリなど）は省略し、全文はマウスを乗せると出す */}
+            <div className="text-xs pr-3 text-right truncate max-w-[16rem]" style={{ color: INK.secondary }} title={d.label}>
               {d.label}
             </div>
             <div

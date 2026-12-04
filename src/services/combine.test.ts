@@ -20,6 +20,7 @@ function overview(
     devices: devices.map(([device, b]) => ({ device, ...m(b) })),
     deviceTotal: m(monthly[monthly.length - 1][1]),
     topCampaigns: [],
+    sameMonthLastYear: m({ cost: monthly.length * 100 }),
     generatedAt: '',
   };
 }
@@ -79,6 +80,10 @@ describe('combineOverview（Google ＋ Yahoo の合算）', () => {
         ['合計', 3000],
       ]
     );
+  });
+
+  it('前年同月も両媒体の合計', () => {
+    assert.equal(c.sameMonthLastYear.cost, 400);
   });
 
   it('12ヶ月合計も両媒体の合計', () => {
