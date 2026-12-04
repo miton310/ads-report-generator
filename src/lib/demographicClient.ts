@@ -1,5 +1,6 @@
 import { enums } from 'google-ads-api';
 import { getCustomer, enumName } from '@/lib/googleAdsClient';
+import { hasActivity } from '@/services/calculation';
 import { GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -36,7 +37,6 @@ export async function getDemographicReport(
         metrics.conversions_value
       FROM gender_view
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY ad_group_criterion.gender.type, segments.device
     `;
 
@@ -88,7 +88,7 @@ export async function getDemographicReport(
       genderData.averageOrderValue += conversionValue;
     }
 
-    const genderData = Array.from(genderMap.values()).map((g) => {
+    const genderData = Array.from(genderMap.values()).filter(hasActivity).map((g) => {
       g.ctr = g.impressions > 0 ? (g.clicks / g.impressions) * 100 : 0;
       g.cpc = g.clicks > 0 ? g.cost / g.clicks : 0;
       g.conversionRate = g.clicks > 0 ? (g.conversions / g.clicks) * 100 : 0;
@@ -111,7 +111,6 @@ export async function getDemographicReport(
         metrics.conversions_value
       FROM geographic_view
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
     `;
 
     const locationResults = await customer.query(locationQuery);
@@ -170,7 +169,7 @@ export async function getDemographicReport(
       locationData.averageOrderValue += conversionValue;
     }
 
-    const locationData = Array.from(locationMap.values()).map((l) => {
+    const locationData = Array.from(locationMap.values()).filter(hasActivity).map((l) => {
       l.ctr = l.impressions > 0 ? (l.clicks / l.impressions) * 100 : 0;
       l.cpc = l.clicks > 0 ? l.cost / l.clicks : 0;
       l.conversionRate = l.clicks > 0 ? (l.conversions / l.clicks) * 100 : 0;
@@ -192,7 +191,6 @@ export async function getDemographicReport(
         metrics.conversions_value
       FROM age_range_view
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY ad_group_criterion.age_range.type
     `;
 
@@ -245,7 +243,7 @@ export async function getDemographicReport(
       ageData.averageOrderValue += conversionValue;
     }
 
-    const ageData = Array.from(ageMap.values()).map((a) => {
+    const ageData = Array.from(ageMap.values()).filter(hasActivity).map((a) => {
       a.ctr = a.impressions > 0 ? (a.clicks / a.impressions) * 100 : 0;
       a.cpc = a.clicks > 0 ? a.cost / a.clicks : 0;
       a.conversionRate = a.clicks > 0 ? (a.conversions / a.clicks) * 100 : 0;

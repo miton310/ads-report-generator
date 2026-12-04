@@ -1,4 +1,5 @@
 import { GoogleAdsApi, enums } from 'google-ads-api';
+import { hasActivity } from '@/services/calculation';
 import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics, GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { findClient, normalizeCustomerId } from '@/lib/clientConfig';
@@ -70,7 +71,6 @@ export async function getMonthlyReport(
         metrics.average_cpc
       FROM campaign
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY campaign.name
     `;
 
@@ -115,7 +115,7 @@ export async function getMonthlyReport(
     }
 
     // 計算指標の算出
-    const campaigns = Array.from(campaignMap.values()).map((campaign) => {
+    const campaigns = Array.from(campaignMap.values()).filter(hasActivity).map((campaign) => {
       campaign.ctr = campaign.impressions > 0 ? (campaign.clicks / campaign.impressions) * 100 : 0;
       campaign.cpc = campaign.clicks > 0 ? campaign.cost / campaign.clicks : 0;
       campaign.cpa = campaign.conversions > 0 ? campaign.cost / campaign.conversions : 0;
@@ -223,7 +223,6 @@ export async function getDailyReport(
         metrics.conversions_value
       FROM campaign
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY segments.date
     `;
 
@@ -391,7 +390,6 @@ export async function getDailyReport(
         metrics.conversions_value
       FROM campaign
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY segments.hour
     `;
 
@@ -463,7 +461,6 @@ export async function getDailyReport(
         metrics.conversions_value
       FROM campaign
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY segments.device
     `;
 
@@ -507,7 +504,7 @@ export async function getDailyReport(
     }
 
     // 各デバイスのメトリクスを計算
-    const deviceData = Array.from(deviceMap.values()).map((device) => {
+    const deviceData = Array.from(deviceMap.values()).filter(hasActivity).map((device) => {
       device.ctr = device.impressions > 0 ? (device.clicks / device.impressions) * 100 : 0;
       device.cpc = device.clicks > 0 ? device.cost / device.clicks : 0;
       device.conversionRate = device.clicks > 0 ? (device.conversions / device.clicks) * 100 : 0;

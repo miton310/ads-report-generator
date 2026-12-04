@@ -184,6 +184,7 @@ ads-report-generator/
 
 - **Google Ads API への接続は必ず `getCustomer(customerId)`（`src/lib/googleAdsClient.ts`）を使う**。MCC の login-customer-id 付与をここで一元管理している。`new GoogleAdsApi()` を各ファイルで作らない
 - **enum は数値を直書きせず `enumName(enums.Xxx, 値)`（`src/lib/googleAdsClient.ts`）で名前に変換する**。API の数値と名前の対応は直感と一致しない（例：Device は OTHER=5・CONNECTED_TV=6、SearchTermMatchType は BROAD=2・EXACT=3・PHRASE=4）。過去に直書きで取り違えが起きている
+- **クエリはキャンペーン・広告グループのステータスで絞り込まない**（管理画面の合計と一致させるため）。代わりに集計後 `hasActivity()`（`src/services/calculation.ts`）で実績ゼロの行を除外する
 - 新しい指標計算は `src/services/calculation.ts` の `calculateMetrics()` を使う
 - Excel のセルには文字列ではなく数値を入れ、表示形式（`numFmt`）で整える（% 指標は 1/100 して `0.00%`）
 - `.env.local`・`data/`・`.cache/` に認証情報やクライアント情報がある。これらをコミットしない。CLAUDE.md などリポジトリ内の文書にもクライアント名・顧客 ID を書かない
@@ -199,7 +200,7 @@ ads-report-generator/
 - 複数クライアントの Excel 一括ダウンロード
 
 ### 既存画面の課題
-- **画面表示は配信中（ENABLED）のキャンペーンのみ集計**しており、Excel（全キャンペーン）と合計が食い違うことがある
+- 性別・年齢・広告グループは P-MAX キャンペーンの実績を含まない（API の gender_view / age_range_view / ad_group に P-MAX が出ないため）。アカウント合計より小さくなるのは仕様
 - 地域名の対応表が 12 都県のみ（`demographicClient.ts`）。それ以外は地域コードの数字で表示される
 - 画面の ROAS 表示に「%」が付いていない（値は % 値）
 - 画面にグラフがない（表のみ）

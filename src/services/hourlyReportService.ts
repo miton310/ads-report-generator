@@ -27,7 +27,6 @@ export async function getHourlyReport(customerId: string): Promise<HourlyData[]>
         metrics.conversions
       FROM campaign
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY segments.hour
     `;
 

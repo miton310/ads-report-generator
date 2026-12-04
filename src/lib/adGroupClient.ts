@@ -1,4 +1,5 @@
 import { getCustomer } from '@/lib/googleAdsClient';
+import { hasActivity } from '@/services/calculation';
 import { AdGroupMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -34,8 +35,6 @@ export async function getAdGroupReport(
         metrics.conversions_value
       FROM ad_group
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
-        AND ad_group.status = 'ENABLED'
       ORDER BY metrics.cost_micros DESC
     `;
 
@@ -84,7 +83,7 @@ export async function getAdGroupReport(
     }
 
     // メトリクスの計算
-    const adGroups = Array.from(adGroupMap.values()).map((ag) => {
+    const adGroups = Array.from(adGroupMap.values()).filter(hasActivity).map((ag) => {
       ag.ctr = ag.impressions > 0 ? (ag.clicks / ag.impressions) * 100 : 0;
       ag.cpc = ag.clicks > 0 ? ag.cost / ag.clicks : 0;
       ag.conversionRate = ag.clicks > 0 ? (ag.conversions / ag.clicks) * 100 : 0;

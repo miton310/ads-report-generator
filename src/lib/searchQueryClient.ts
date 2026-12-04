@@ -35,7 +35,6 @@ export async function getSearchQueryReport(
         metrics.conversions_value
       FROM search_term_view
       WHERE segments.date BETWEEN '${startDateStr}' AND '${endDateStr}'
-        AND campaign.status = 'ENABLED'
       ORDER BY metrics.cost_micros DESC
       LIMIT 50
     `;
