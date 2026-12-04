@@ -1,6 +1,7 @@
 import { enums } from 'google-ads-api';
 import { getCustomer, enumName } from '@/lib/googleAdsClient';
 import { hasActivity } from '@/services/calculation';
+import { resolveGeoTargetNames } from '@/lib/geoTargets';
 import { GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -116,27 +117,13 @@ export async function getDemographicReport(
     const locationResults = await customer.query(locationQuery);
     const locationMap = new Map<string, LocationMetrics>();
 
-    // 地域コードから都道府県名へのマッピング
-    const locationCodeMap: { [key: string]: string } = {
-      '20630': '福島県',
-      '20632': '栃木県',
-      '20636': '東京都',
-      '20643': '長野県',
-      '20635': '千葉県',
-      '20645': '静岡県',
-      '20637': '神奈川県',
-      '20638': '新潟県',
-      '20642': '山梨県',
-      '20634': '埼玉県',
-      '20633': '群馬県',
-      '20631': '茨城県',
-    };
+    // geo_target_region（"geoTargetConstants/20636" 形式）→ 都道府県名。郡単位の行は所属する県に合算される
+    const regionId = (row: (typeof locationResults)[number]) =>
+      String(row.segments?.geo_target_region || '').split('/').pop() || '';
+    const geoNames = await resolveGeoTargetNames(customer, locationResults.map(regionId));
 
     for (const row of locationResults) {
-      // geo_target_regionは "geoTargetConstants/20636" のような形式
-      const geoTargetRegion = String(row.segments?.geo_target_region || '');
-      const locationCode = geoTargetRegion.split('/').pop() || '';
-      const location = locationCodeMap[locationCode] || locationCode || '不明';
+      const location = geoNames[regionId(row)] ?? regionId(row);
 
       const impressions = Number(row.metrics?.impressions) || 0;
       const clicks = Number(row.metrics?.clicks) || 0;
@@ -179,7 +166,6 @@ export async function getDemographicReport(
       l.roas = l.cost > 0 ? (totalConvValue / l.cost) * 100 : 0;
       return l;
     });
-
     // 年齢データの取得
     const ageQuery = `
       SELECT
