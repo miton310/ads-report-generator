@@ -34,12 +34,15 @@ export default function ClientSelector({
         setLoaded(true);
         if (list.length === 0) return;
 
-        // 前回選んだクライアント → なければ先頭
+        // 指定済み（URL など）→ 前回選んだクライアント → 先頭
         let saved: string | null = null;
         try {
           saved = localStorage.getItem(STORAGE_KEY);
         } catch {}
-        const initial = list.find((c) => c.customerId === saved)?.customerId ?? list[0].customerId;
+        const initial =
+          list.find((c) => c.customerId === value)?.customerId ??
+          list.find((c) => c.customerId === saved)?.customerId ??
+          list[0].customerId;
         onChange(initial);
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'クライアント一覧の取得に失敗しました'));

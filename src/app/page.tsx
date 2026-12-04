@@ -51,14 +51,14 @@ export default function Home() {
 
       for (const data of [monthly, trend]) {
         if (!data.success) {
-          throw new Error(data.error || 'ƒŒƒ|[ƒg‚Ì¶¬‚É¸”s‚µ‚Ü‚µ‚½');
+          throw new Error(data.error || 'ãƒ¬ãƒãƒ¼ãƒˆã®ç”Ÿæˆã«å¤±æ•—ã—ã¾ã—ãŸ');
         }
       }
 
       setReport(monthly.data);
       setOverview(trend.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '•s–¾‚ÈƒGƒ‰[‚ª”­¶‚µ‚Ü‚µ‚½');
+      setError(err instanceof Error ? err.message : 'ä¸æ˜ãªã‚¨ãƒ©ãƒ¼ãŒç™ºç”Ÿã—ã¾ã—ãŸ');
     } finally {
       setLoading(false);
     }
@@ -82,7 +82,7 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        throw new Error('Excel‚Ìƒ_ƒEƒ“ƒ[ƒh‚É¸”s‚µ‚Ü‚µ‚½');
+        throw new Error('Excelã®ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰ã«å¤±æ•—ã—ã¾ã—ãŸ');
       }
 
       const blob = await response.blob();
@@ -95,7 +95,7 @@ export default function Home() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '•s–¾‚ÈƒGƒ‰[‚ª”­¶‚µ‚Ü‚µ‚½');
+      setError(err instanceof Error ? err.message : 'ä¸æ˜ãªã‚¨ãƒ©ãƒ¼ãŒç™ºç”Ÿã—ã¾ã—ãŸ');
     } finally {
       setLoading(false);
     }
@@ -107,42 +107,42 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50 py-12 px-4">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-4xl font-bold text-gray-900">Google LŒŸƒŒƒ|[ƒg</h1>
+          <h1 className="text-4xl font-bold text-gray-900">Google åºƒå‘Šæœˆæ¬¡ãƒ¬ãƒãƒ¼ãƒˆ</h1>
           <div className="flex gap-4">
             <Link
               href="/daily"
               className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
             >
-              “ú•ÊƒŒƒ|[ƒg
+              æ—¥åˆ¥ãƒ¬ãƒãƒ¼ãƒˆ
             </Link>
             <Link
               href="/demographics"
               className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700"
             >
-              ƒfƒ‚ƒOƒ‰ƒtƒBƒbƒN
+              ãƒ‡ãƒ¢ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯
             </Link>
             <Link
               href="/search-query"
               className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700"
             >
-              ŒŸõƒNƒGƒŠ
+              æ¤œç´¢ã‚¯ã‚¨ãƒª
             </Link>
             <Link
               href="/ad-group"
               className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
             >
-              LƒOƒ‹[ƒv•Ê
+              åºƒå‘Šã‚°ãƒ«ãƒ¼ãƒ—åˆ¥
             </Link>
           </div>
         </div>
 
-        {/* “ü—ÍƒtƒH[ƒ€ */}
+        {/* å…¥åŠ›ãƒ•ã‚©ãƒ¼ãƒ  */}
         <div className="bg-white shadow-md rounded-lg p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             <ClientSelector value={customerId} onChange={setCustomerId} />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                ”N
+                å¹´
               </label>
               <input
                 type="number"
@@ -153,7 +153,7 @@ export default function Home() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Œ
+                æœˆ
               </label>
               <select
                 value={month}
@@ -162,7 +162,7 @@ export default function Home() {
               >
                 {getAvailableMonths().map((m) => (
                   <option key={m} value={m}>
-                    {m}Œ
+                    {m}æœˆ
                   </option>
                 ))}
               </select>
@@ -175,26 +175,36 @@ export default function Home() {
               disabled={loading || !customerId}
               className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {loading ? 'ƒŒƒ|[ƒg¶¬’†...' : 'ƒŒƒ|[ƒg¶¬'}
+              {loading ? 'ãƒ¬ãƒãƒ¼ãƒˆç”Ÿæˆä¸­...' : 'ãƒ¬ãƒãƒ¼ãƒˆç”Ÿæˆ'}
             </button>
             <button
               onClick={handleDownloadExcel}
               disabled={loading || !customerId}
               className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {loading ? 'ƒ_ƒEƒ“ƒ[ƒh’†...' : 'Excelƒ_ƒEƒ“ƒ[ƒh'}
+              {loading ? 'ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰ä¸­...' : 'Excelãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰'}
             </button>
+            <Link
+              href={`/report?customerId=${customerId}&year=${year}&month=${month}`}
+              target="_blank"
+              aria-disabled={!customerId}
+              className={`px-6 py-2 rounded-md text-white ${
+                customerId ? 'bg-gray-800 hover:bg-gray-900' : 'bg-gray-400 pointer-events-none'
+              }`}
+            >
+              ã¾ã¨ã‚ã¦PDFï¼ˆå…¨ãƒ¬ãƒãƒ¼ãƒˆï¼‰
+            </Link>
           </div>
         </div>
 
-        {/* ƒGƒ‰[•\¦ */}
+        {/* ã‚¨ãƒ©ãƒ¼è¡¨ç¤º */}
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-8">
             {error}
           </div>
         )}
 
-        {/* ƒŒƒ|[ƒg•\¦ */}
+        {/* ãƒ¬ãƒãƒ¼ãƒˆè¡¨ç¤º */}
         {report && overview && (
           <div className="space-y-6">
             <MonthlyView report={report} />
