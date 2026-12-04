@@ -1,24 +1,54 @@
 import ExcelJS from 'exceljs';
-import { ExcelReportData, ReportMetrics } from '@/types';
+import {
+  AdGroupReport,
+  CommonMetrics,
+  DailyReport,
+  DemographicReport,
+  ExcelReportData,
+  ReportMetrics,
+  SearchQueryReport,
+} from '@/types';
 import { addCharts, ChartSpec } from '@/lib/excelCharts';
+import { AGE_ORDER, getAgeLabel, getDayOfWeekLabel, getGenderLabel, getMatchTypeLabel } from '@/lib/format';
 
 const YEN = '"¥"#,##0';
 const PCT = '0.00%';
 
-// 指標列（全シート共通・CLAUDE.md の順）。percent: true は 100 倍値を Excel の % 表示用に 1/100 する
-const METRIC_COLUMNS: { header: string; key: keyof ReportMetrics; format: string; percent?: boolean }[] = [
-  { header: '表示回数', key: 'impressions', format: '#,##0' },
-  { header: 'クリック数', key: 'clicks', format: '#,##0' },
-  { header: 'クリック率', key: 'ctr', format: PCT, percent: true },
-  { header: 'クリック単価', key: 'cpc', format: YEN },
-  { header: '広告費用', key: 'cost', format: YEN },
-  { header: '上部表示率', key: 'topImpressionPercentage', format: PCT },
-  { header: 'CV数', key: 'conversions', format: '#,##0.00' },
-  { header: '転換率', key: 'conversionRate', format: PCT, percent: true },
-  { header: '転換コスト', key: 'cpa', format: YEN },
-  { header: '売上÷転換数', key: 'revenuePerConversion', format: YEN },
-  { header: '売上', key: 'revenue', format: YEN },
-  { header: 'ROAS', key: 'roas', format: PCT, percent: true },
+// 指標列の定義。% 指標は 100 倍値なので 1/100 して Excel の % 表示にする
+interface MetricColumn<M> {
+  header: string;
+  get: (m: M) => number;
+  format: string;
+}
+
+// 月別要約・デバイス別・キャンペーン要約の 12 指標（CLAUDE.md の順）
+const SUMMARY_COLUMNS: MetricColumn<ReportMetrics>[] = [
+  { header: '表示回数', get: (m) => m.impressions, format: '#,##0' },
+  { header: 'クリック数', get: (m) => m.clicks, format: '#,##0' },
+  { header: 'クリック率', get: (m) => m.ctr / 100, format: PCT },
+  { header: 'クリック単価', get: (m) => m.cpc, format: YEN },
+  { header: '広告費用', get: (m) => m.cost, format: YEN },
+  { header: '上部表示率', get: (m) => m.topImpressionPercentage, format: PCT },
+  { header: 'CV数', get: (m) => m.conversions, format: '#,##0.00' },
+  { header: '転換率', get: (m) => m.conversionRate / 100, format: PCT },
+  { header: '転換コスト', get: (m) => m.cpa, format: YEN },
+  { header: '売上÷転換数', get: (m) => m.revenuePerConversion, format: YEN },
+  { header: '売上', get: (m) => m.revenue, format: YEN },
+  { header: 'ROAS', get: (m) => m.roas / 100, format: PCT },
+];
+
+// 日別・デモグラフィック・検索クエリ・広告グループの 10 指標（画面と同じ）
+const DETAIL_COLUMNS: MetricColumn<CommonMetrics>[] = [
+  { header: '表示回数', get: (m) => m.impressions, format: '#,##0' },
+  { header: 'クリック数', get: (m) => m.clicks, format: '#,##0' },
+  { header: 'クリック率', get: (m) => m.ctr / 100, format: PCT },
+  { header: 'クリック単価', get: (m) => m.cpc, format: YEN },
+  { header: '広告費用', get: (m) => m.cost, format: YEN },
+  { header: 'CV数', get: (m) => m.conversions, format: '#,##0.00' },
+  { header: '転換率', get: (m) => m.conversionRate / 100, format: PCT },
+  { header: '転換コスト', get: (m) => m.cpa, format: YEN },
+  { header: '売上÷転換数', get: (m) => m.averageOrderValue, format: YEN },
+  { header: 'ROAS', get: (m) => m.roas / 100, format: PCT },
 ];
 
 const HEADER_ROW = 4;
@@ -34,24 +64,41 @@ const COLORS = {
 const NOTE_SCOPE = '※ 集計対象は全キャンペーン（停止中・削除済みを含む）';
 const NOTE_TOP_IMPRESSION =
   '※ 上部表示率：検索結果の上部（自然検索結果より上）に表示された割合。掲載順位は Google 広告 API で提供終了のため代わりに掲載';
+const NOTE_NO_PMAX = '※ P-MAX キャンペーンの実績は含まない（Google 広告 API の仕様）。そのためアカウント合計より小さくなる';
 
-// 指標名 → 列番号（1 始まり。A 列はラベル）
-const metricCol = (key: keyof ReportMetrics) => METRIC_COLUMNS.findIndex((c) => c.key === key) + 2;
 const colLetter = (n: number) => String.fromCharCode(64 + n); // 26 列以内
 
-interface TableRow {
-  label: string;
-  metrics: ReportMetrics;
+interface TableRow<M> {
+  labels: string[]; // 先頭のラベル列（キャンペーン名＋広告グループ名など複数可）
+  metrics: M;
   isTotal?: boolean;
+}
+
+interface TableResult {
+  firstDataRow: number;
+  lastDataRow: number;
+  nextRow: number;
+  col: (header: string) => string; // 指標名 → 列記号
 }
 
 /**
  * タイトル・見出し・表・注記を書き込み、データ行の範囲と次の空き行を返す
  */
-function writeTableSheet(
+function writeTableSheet<M>(
   ws: ExcelJS.Worksheet,
-  opts: { title: string; subtitle: string; labelHeader: string; labelWidth: number; rows: TableRow[]; notes: string[] }
-): { firstDataRow: number; lastDataRow: number; nextRow: number } {
+  opts: {
+    title: string;
+    subtitle: string;
+    labelHeaders: string[];
+    labelWidths: number[];
+    columns: MetricColumn<M>[];
+    rows: TableRow<M>[];
+    notes: string[];
+  }
+): TableResult {
+  const labelCount = opts.labelHeaders.length;
+  const totalCols = labelCount + opts.columns.length;
+
   ws.getCell('A1').value = opts.title;
   ws.getCell('A1').font = { bold: true, size: 14 };
   ws.getCell('A2').value = opts.subtitle;
@@ -59,7 +106,7 @@ function writeTableSheet(
 
   // 見出し
   const header = ws.getRow(HEADER_ROW);
-  header.values = [opts.labelHeader, ...METRIC_COLUMNS.map((c) => c.header)];
+  header.values = [...opts.labelHeaders, ...opts.columns.map((c) => c.header)];
   header.height = 30;
   header.eachCell((cell) => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -71,18 +118,17 @@ function writeTableSheet(
   let r = HEADER_ROW + 1;
   for (const row of opts.rows) {
     const excelRow = ws.getRow(r);
-    excelRow.getCell(1).value = row.label;
-    METRIC_COLUMNS.forEach((c, i) => {
-      const cell = excelRow.getCell(i + 2);
-      const v = row.metrics[c.key];
-      cell.value = c.percent ? v / 100 : v;
+    row.labels.forEach((label, i) => (excelRow.getCell(i + 1).value = label));
+    opts.columns.forEach((c, i) => {
+      const cell = excelRow.getCell(labelCount + i + 1);
+      cell.value = c.get(row.metrics);
       cell.numFmt = c.format;
     });
     if (row.isTotal) {
       excelRow.font = { bold: true };
-      excelRow.eachCell((cell) => {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.total } };
-      });
+      for (let c = 1; c <= totalCols; c++) {
+        excelRow.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.total } };
+      }
     }
     r++;
   }
@@ -94,7 +140,7 @@ function writeTableSheet(
 
   // 罫線
   for (let i = HEADER_ROW; i <= lastTableRow; i++) {
-    for (let c = 1; c <= METRIC_COLUMNS.length + 1; c++) {
+    for (let c = 1; c <= totalCols; c++) {
       ws.getRow(i).getCell(c).border = {
         top: { style: 'thin', color: { argb: COLORS.border } },
         bottom: { style: 'thin', color: { argb: COLORS.border } },
@@ -112,18 +158,82 @@ function writeTableSheet(
     r++;
   }
 
-  ws.getColumn(1).width = opts.labelWidth;
-  METRIC_COLUMNS.forEach((_, i) => (ws.getColumn(i + 2).width = 13));
-  ws.views = [{ state: 'frozen', xSplit: 1, ySplit: HEADER_ROW }];
+  opts.labelWidths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  opts.columns.forEach((_, i) => (ws.getColumn(labelCount + i + 1).width = 13));
+  ws.views = [{ state: 'frozen', xSplit: labelCount, ySplit: HEADER_ROW }];
 
   const dataRowCount = opts.rows.filter((row) => !row.isTotal).length;
-  return { firstDataRow: HEADER_ROW + 1, lastDataRow: HEADER_ROW + dataRowCount, nextRow: r };
+  return {
+    firstDataRow: HEADER_ROW + 1,
+    lastDataRow: HEADER_ROW + dataRowCount,
+    nextRow: r,
+    col: (h) => colLetter(labelCount + opts.columns.findIndex((c) => c.header === h) + 1),
+  };
+}
+
+// 広告費用（棒・左軸）と CV 数（折れ線・右軸）のグラフ
+function costAndConversionsChart(
+  ws: ExcelJS.Worksheet,
+  t: TableResult,
+  title: string,
+  categories: string[],
+  costs: number[],
+  conversions: number[],
+  width = 10
+): ChartSpec {
+  return {
+    type: 'barLine',
+    sheetId: ws.id,
+    sheetName: ws.name,
+    title,
+    categoriesRef: `A${t.firstDataRow}:A${t.lastDataRow}`,
+    categories,
+    bar: {
+      name: '広告費用',
+      nameRef: `${t.col('広告費用')}${HEADER_ROW}`,
+      valuesRef: `${t.col('広告費用')}${t.firstDataRow}:${t.col('広告費用')}${t.lastDataRow}`,
+      values: costs.map(Math.round),
+      color: COLORS.bar,
+      numFormat: YEN,
+    },
+    line: {
+      name: 'CV数',
+      nameRef: `${t.col('CV数')}${HEADER_ROW}`,
+      valuesRef: `${t.col('CV数')}${t.firstDataRow}:${t.col('CV数')}${t.lastDataRow}`,
+      values: conversions,
+      color: COLORS.line,
+      numFormat: '#,##0',
+    },
+    anchor: { fromCol: 0, fromRow: t.nextRow, toCol: width, toRow: t.nextRow + 20 },
+  };
+}
+
+const ZERO: CommonMetrics = {
+  impressions: 0,
+  clicks: 0,
+  ctr: 0,
+  cpc: 0,
+  cost: 0,
+  conversions: 0,
+  conversionRate: 0,
+  cpa: 0,
+  averageOrderValue: 0,
+  roas: 0,
+};
+
+// 月次画面・まとめて PDF と同じ明細（日別・デモグラフィック・検索クエリ・広告グループ）
+export interface ExcelDetailData {
+  daily: DailyReport;
+  demographic: DemographicReport;
+  searchQuery: SearchQueryReport;
+  adGroup: AdGroupReport;
 }
 
 /**
- * Excel レポート（月別要約・デバイス別・キャンペーン要約）を生成
+ * Excel レポートを生成
+ * 月別要約・デバイス別・キャンペーン要約 ＋ 日別・曜日別・時間帯別・性別・年齢別・地域別・検索クエリ・広告グループ
  */
-export async function generateExcelReport(data: ExcelReportData): Promise<Buffer> {
+export async function generateExcelReport(data: ExcelReportData, details: ExcelDetailData): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Ads Report Generator';
   workbook.created = new Date(data.generatedAt);
@@ -134,7 +244,7 @@ export async function generateExcelReport(data: ExcelReportData): Promise<Buffer
     `${customer}　対象期間：${period}　作成：${new Date(data.generatedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}`;
   const charts: ChartSpec[] = [];
 
-  // ===== シート1：月別要約 =====
+  // ===== 月別要約 =====
   const ws1 = workbook.addWorksheet('月別要約');
   const first = data.monthly[0]?.month.replace('-', '/') ?? '';
   const last = data.monthly[data.monthly.length - 1]?.month.replace('-', '/') ?? '';
@@ -142,52 +252,37 @@ export async function generateExcelReport(data: ExcelReportData): Promise<Buffer
   const t1 = writeTableSheet(ws1, {
     title: 'Google 広告 月別要約（直近12ヶ月）',
     subtitle: subtitle(`${first}〜${last}`),
-    labelHeader: '月',
-    labelWidth: 12,
+    labelHeaders: ['月'],
+    labelWidths: [12],
+    columns: SUMMARY_COLUMNS,
     rows: [
-      ...data.monthly.map((m, i) => ({ label: monthLabels[i], metrics: m })),
-      { label: '合計', metrics: data.monthlyTotal, isTotal: true },
+      ...data.monthly.map((m, i) => ({ labels: [monthLabels[i]], metrics: m })),
+      { labels: ['合計'], metrics: data.monthlyTotal, isTotal: true },
     ],
     notes: [NOTE_SCOPE, NOTE_TOP_IMPRESSION],
   });
-  const costCol = colLetter(metricCol('cost'));
-  const cvCol = colLetter(metricCol('conversions'));
-  charts.push({
-    type: 'barLine',
-    sheetId: ws1.id,
-    sheetName: ws1.name,
-    title: '広告費用・CV数の推移',
-    categoriesRef: `A${t1.firstDataRow}:A${t1.lastDataRow}`,
-    categories: monthLabels,
-    bar: {
-      name: '広告費用',
-      nameRef: `${costCol}${HEADER_ROW}`,
-      valuesRef: `${costCol}${t1.firstDataRow}:${costCol}${t1.lastDataRow}`,
-      values: data.monthly.map((m) => Math.round(m.cost)),
-      color: COLORS.bar,
-      numFormat: YEN,
-    },
-    line: {
-      name: 'CV数',
-      nameRef: `${cvCol}${HEADER_ROW}`,
-      valuesRef: `${cvCol}${t1.firstDataRow}:${cvCol}${t1.lastDataRow}`,
-      values: data.monthly.map((m) => m.conversions),
-      color: COLORS.line,
-      numFormat: '#,##0',
-    },
-    anchor: { fromCol: 0, fromRow: t1.nextRow, toCol: 10, toRow: t1.nextRow + 20 },
-  });
+  charts.push(
+    costAndConversionsChart(
+      ws1,
+      t1,
+      '広告費用・CV数の推移',
+      monthLabels,
+      data.monthly.map((m) => m.cost),
+      data.monthly.map((m) => m.conversions)
+    )
+  );
 
-  // ===== シート2：デバイス別 =====
+  // ===== デバイス別 =====
   const ws2 = workbook.addWorksheet('デバイス別');
   const t2 = writeTableSheet(ws2, {
     title: 'Google 広告 デバイス別',
     subtitle: subtitle(target),
-    labelHeader: 'デバイス',
-    labelWidth: 12,
+    labelHeaders: ['デバイス'],
+    labelWidths: [12],
+    columns: SUMMARY_COLUMNS,
     rows: [
-      ...data.devices.map((d) => ({ label: d.device, metrics: d })),
-      ...(data.devices.length > 0 ? [{ label: '合計', metrics: data.deviceTotal, isTotal: true }] : []),
+      ...data.devices.map((d) => ({ labels: [d.device], metrics: d })),
+      ...(data.devices.length > 0 ? [{ labels: ['合計'], metrics: data.deviceTotal, isTotal: true }] : []),
     ],
     notes: [NOTE_SCOPE, NOTE_TOP_IMPRESSION],
   });
@@ -201,8 +296,8 @@ export async function generateExcelReport(data: ExcelReportData): Promise<Buffer
       categories: data.devices.map((d) => d.device),
       series: {
         name: '広告費用',
-        nameRef: `${costCol}${HEADER_ROW}`,
-        valuesRef: `${costCol}${t2.firstDataRow}:${costCol}${t2.lastDataRow}`,
+        nameRef: `${t2.col('広告費用')}${HEADER_ROW}`,
+        valuesRef: `${t2.col('広告費用')}${t2.firstDataRow}:${t2.col('広告費用')}${t2.lastDataRow}`,
         values: data.devices.map((d) => Math.round(d.cost)),
         color: COLORS.bar,
       },
@@ -211,15 +306,157 @@ export async function generateExcelReport(data: ExcelReportData): Promise<Buffer
     });
   }
 
-  // ===== シート3：キャンペーン要約 =====
+  // ===== キャンペーン要約 =====
   const ws3 = workbook.addWorksheet('キャンペーン要約');
   writeTableSheet(ws3, {
     title: 'Google 広告 キャンペーン要約（ROAS 上位10件）',
     subtitle: subtitle(target),
-    labelHeader: 'キャンペーン名',
-    labelWidth: 40,
-    rows: data.topCampaigns.map((c) => ({ label: c.campaignName, metrics: c })),
+    labelHeaders: ['キャンペーン名'],
+    labelWidths: [40],
+    columns: SUMMARY_COLUMNS,
+    rows: data.topCampaigns.map((c) => ({ labels: [c.campaignName], metrics: c })),
     notes: ['※ 広告費用が発生したキャンペーンのうち ROAS の高い順に上位10件（同率は広告費用の多い順）', NOTE_SCOPE, NOTE_TOP_IMPRESSION],
+  });
+
+  // ===== 日別（実績のない日も 0 で出す） =====
+  const { daily } = details;
+  const ws4 = workbook.addWorksheet('日別');
+  const daysInMonth = new Date(data.year, data.month, 0).getDate();
+  const byDate = new Map(daily.dailyData.map((d) => [d.date, d]));
+  const days = Array.from({ length: daysInMonth }, (_, i) => {
+    const date = `${data.year}-${String(data.month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+    const dow = getDayOfWeekLabel(['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(data.year, data.month - 1, i + 1).getDay()]);
+    return { label: `${data.month}/${i + 1}（${dow}）`, metrics: byDate.get(date) ?? ZERO };
+  });
+  const t4 = writeTableSheet(ws4, {
+    title: 'Google 広告 日別',
+    subtitle: subtitle(target),
+    labelHeaders: ['日付'],
+    labelWidths: [14],
+    columns: DETAIL_COLUMNS,
+    rows: [...days.map((d) => ({ labels: [d.label], metrics: d.metrics })), { labels: ['合計'], metrics: daily.summary, isTotal: true }],
+    notes: [NOTE_SCOPE],
+  });
+  charts.push(
+    costAndConversionsChart(
+      ws4,
+      t4,
+      '日別 広告費用・CV数',
+      days.map((d) => d.label),
+      days.map((d) => d.metrics.cost),
+      days.map((d) => d.metrics.conversions),
+      12
+    )
+  );
+
+  // ===== 曜日別 =====
+  const ws5 = workbook.addWorksheet('曜日別');
+  const t5 = writeTableSheet(ws5, {
+    title: 'Google 広告 曜日別',
+    subtitle: subtitle(target),
+    labelHeaders: ['曜日'],
+    labelWidths: [10],
+    columns: DETAIL_COLUMNS,
+    rows: [
+      ...daily.dayOfWeekData.map((d) => ({ labels: [getDayOfWeekLabel(d.dayOfWeek)], metrics: d })),
+      { labels: ['合計'], metrics: daily.summary, isTotal: true },
+    ],
+    notes: [NOTE_SCOPE],
+  });
+  charts.push(
+    costAndConversionsChart(
+      ws5,
+      t5,
+      '曜日別 広告費用・CV数',
+      daily.dayOfWeekData.map((d) => getDayOfWeekLabel(d.dayOfWeek)),
+      daily.dayOfWeekData.map((d) => d.cost),
+      daily.dayOfWeekData.map((d) => d.conversions)
+    )
+  );
+
+  // ===== 時間帯別（0〜23 時をすべて出す） =====
+  const ws6 = workbook.addWorksheet('時間帯別');
+  const hourLabels = daily.hourOfDayData.map((h) => `${h.hour}時台`);
+  const t6 = writeTableSheet(ws6, {
+    title: 'Google 広告 時間帯別',
+    subtitle: subtitle(target),
+    labelHeaders: ['時間帯'],
+    labelWidths: [10],
+    columns: DETAIL_COLUMNS,
+    rows: [
+      ...daily.hourOfDayData.map((h, i) => ({ labels: [hourLabels[i]], metrics: h })),
+      { labels: ['合計'], metrics: daily.summary, isTotal: true },
+    ],
+    notes: [NOTE_SCOPE],
+  });
+  charts.push(
+    costAndConversionsChart(
+      ws6,
+      t6,
+      '時間帯別 広告費用・CV数',
+      hourLabels,
+      daily.hourOfDayData.map((h) => h.cost),
+      daily.hourOfDayData.map((h) => h.conversions),
+      12
+    )
+  );
+
+  // ===== 性別・年齢別・地域別 =====
+  const { demographic } = details;
+  writeTableSheet(workbook.addWorksheet('性別'), {
+    title: 'Google 広告 性別（デバイス別）',
+    subtitle: subtitle(target),
+    labelHeaders: ['性別（デバイス）'],
+    labelWidths: [20],
+    columns: DETAIL_COLUMNS,
+    rows: demographic.genderData.map((g) => ({ labels: [getGenderLabel(g.gender)], metrics: g })),
+    notes: [NOTE_NO_PMAX, NOTE_SCOPE],
+  });
+
+  const ages = [...demographic.ageData].sort((a, b) => AGE_ORDER.indexOf(a.ageRange) - AGE_ORDER.indexOf(b.ageRange));
+  writeTableSheet(workbook.addWorksheet('年齢別'), {
+    title: 'Google 広告 年齢別',
+    subtitle: subtitle(target),
+    labelHeaders: ['年齢層'],
+    labelWidths: [12],
+    columns: DETAIL_COLUMNS,
+    rows: ages.map((a) => ({ labels: [getAgeLabel(a.ageRange)], metrics: a })),
+    notes: [NOTE_NO_PMAX, NOTE_SCOPE],
+  });
+
+  writeTableSheet(workbook.addWorksheet('地域別'), {
+    title: 'Google 広告 地域別（広告費上位20件）',
+    subtitle: subtitle(target),
+    labelHeaders: ['地域'],
+    labelWidths: [12],
+    columns: DETAIL_COLUMNS,
+    rows: demographic.locationData.map((l) => ({ labels: [l.location], metrics: l })),
+    notes: ['※ ユーザーの所在地（都道府県）別。広告費の多い順に上位20件', NOTE_SCOPE],
+  });
+
+  // ===== 検索クエリ =====
+  writeTableSheet(workbook.addWorksheet('検索クエリ'), {
+    title: 'Google 広告 検索クエリ（広告費上位50件）',
+    subtitle: subtitle(target),
+    labelHeaders: ['検索クエリ', 'マッチタイプ'],
+    labelWidths: [36, 14],
+    columns: DETAIL_COLUMNS,
+    rows: details.searchQuery.searchQueries.map((q) => ({
+      labels: [q.searchTerm, getMatchTypeLabel(q.matchType)],
+      metrics: q,
+    })),
+    notes: ['※ 同じクエリでもマッチタイプが違えば別の行', NOTE_SCOPE],
+  });
+
+  // ===== 広告グループ =====
+  writeTableSheet(workbook.addWorksheet('広告グループ'), {
+    title: 'Google 広告 広告グループ別（広告費の多い順）',
+    subtitle: subtitle(target),
+    labelHeaders: ['キャンペーン名', '広告グループ名'],
+    labelWidths: [30, 30],
+    columns: DETAIL_COLUMNS,
+    rows: details.adGroup.adGroups.map((g) => ({ labels: [g.campaignName, g.adGroupName], metrics: g })),
+    notes: ['※ P-MAX キャンペーンは広告グループがないため含まない', NOTE_SCOPE],
   });
 
   const buffer = Buffer.from(await workbook.xlsx.writeBuffer());

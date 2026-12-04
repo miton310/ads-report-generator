@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { formatCurrency, formatDecimal, formatNumber, formatPercent } from '@/lib/format';
+import { CommonMetrics } from '@/types';
 
 export interface Column<T> {
   header: string;
@@ -73,19 +74,6 @@ export function ReportTable<T>({
   );
 }
 
-// 各レポートに共通する指標
-export interface CommonMetrics {
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  cpc: number;
-  cost: number;
-  conversions: number;
-  conversionRate: number;
-  cpa: number;
-  averageOrderValue: number;
-  roas: number;
-}
 
 export function commonMetricColumns<T extends CommonMetrics>(): Column<T>[] {
   return [

@@ -1,4 +1,19 @@
 // Google Ads report data type definitions
+
+// 日別・デモグラフィック・検索クエリ・広告グループに共通する指標（% 指標は 100 倍した値）
+export interface CommonMetrics {
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  cpc: number;
+  cost: number;
+  conversions: number;
+  conversionRate: number;
+  cpa: number;
+  averageOrderValue: number; // 売上÷転換数
+  roas: number;
+}
+
 export interface GoogleAdsMetrics {
   date: string;
   impressions: number;

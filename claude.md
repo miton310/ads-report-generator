@@ -14,7 +14,7 @@
 
 - **クライアント選択**：`data/clients.json` に登録したクライアント（Google 広告アカウント）を各画面のプルダウンで選ぶ（選択はブラウザに記憶）
 - **画面表示**：月次・日別・デモグラフィック・検索クエリ・広告グループ別の各レポート
-- **Excel 出力**：月次画面の「Excel ダウンロード」で 3 シート構成の Excel を生成（下記）
+- **Excel 出力**：月次画面の「Excel ダウンロード」で 11 シート構成の Excel を生成（画面・まとめて PDF と同じ内容。下記）
 - **まとめて PDF**：月次画面の「まとめてPDF」で `/report` を開き、1クライアント・1ヶ月分の全レポートを1ページに並べる。「PDFで保存」でブラウザの印刷（A4 横）から PDF にする（サーバー側で PDF は生成しない）
 - **グラフ**：画面のグラフは自前の HTML/CSS 部品（`src/components/charts/`）。印刷にもそのまま出る
 
@@ -35,7 +35,7 @@
 |---|---|
 | `GET /api/clients` | クライアント一覧（プルダウン用） |
 | `GET /api/reports?customerId&year&month` | 月次レポート（JSON） |
-| `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx） |
+| `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx、11 シート） |
 | `GET /api/reports/daily` `/demographic` `/search-query` `/ad-group` | 各画面のデータ（クエリは同じ） |
 | `GET /api/reports/overview?customerId&year&month` | Excel と同じデータ（12ヶ月・デバイス別・上位10件）を JSON で |
 | `GET /api/reports/hourly?customerId` | 直近30日の時間帯別（現在どの画面からも未使用） |
@@ -45,7 +45,8 @@
 **共通ルール**
 - 対象月：画面で指定した年月（既定は前月）
 - 集計対象：**全キャンペーン**（停止中・削除済みでも期間内に実績があれば含める）。Google 広告管理画面の合計と一致させるため、ステータスで絞り込まない
-- 指標（全シート共通・この順）：表示回数, クリック数, クリック率, クリック単価, 広告費用, 上部表示率, CV数, 転換率, 転換コスト, 売上÷転換数, 売上, ROAS
+- 指標（シート1〜3・この順）：表示回数, クリック数, クリック率, クリック単価, 広告費用, 上部表示率, CV数, 転換率, 転換コスト, 売上÷転換数, 売上, ROAS
+- 指標（シート4〜11・画面と同じ）：表示回数, クリック数, クリック率, クリック単価, 広告費用, CV数, 転換率, 転換コスト, 売上÷転換数, ROAS（上部表示率・売上は元データにないため出さない）
 - 「掲載順位」は Google Ads API で提供終了のため、**上部表示率**（`metrics.top_impression_percentage`）に置き換える
 - 「売上」は Google 広告の「コンバージョン値」（`metrics.conversions_value`）
 - グラフは画像ではなく Excel ネイティブのグラフ（Excel 上で編集可能）
@@ -66,6 +67,18 @@
 - 出力形式：表のみ
 - 抽出条件：広告費用 > 0 のキャンペーンのみ
 - ソート順：ROAS 降順（同率は広告費用の多い順）で上位10件
+
+#### シート4〜11：明細（対象月。画面と同じデータ・同じキャッシュを使う）
+| シート | 内容 | グラフ |
+|---|---|---|
+| 日別 | 月の全日（実績のない日も 0）＋合計行 | 広告費用＝棒・CV数＝折れ線 |
+| 曜日別 | 日〜土＋合計行 | 同上 |
+| 時間帯別 | 0〜23時台＋合計行 | 同上 |
+| 性別 | 性別×デバイス（P-MAX を含まない） | なし |
+| 年齢別 | 年齢層順（P-MAX を含まない） | なし |
+| 地域別 | 都道府県、広告費上位20件 | なし |
+| 検索クエリ | 広告費上位50件（クエリ×マッチタイプ） | なし |
+| 広告グループ | 広告費の多い順（P-MAX を含まない） | なし |
 
 ### 計算式
 
@@ -172,7 +185,7 @@ ads-report-generator/
     │   ├── demographicClient.ts        # デモグラフィック
     │   ├── searchQueryClient.ts        # 検索クエリ
     │   ├── adGroupClient.ts            # 広告グループ
-    │   ├── excelReportClient.ts        # Excel 用データ取得（3 シート分）
+    │   ├── excelReportClient.ts        # Excel シート1〜3 用のデータ取得（シート4〜11 は各画面と同じ取得処理）
     │   ├── excelGenerator.ts           # Excel 生成（exceljs）
     │   ├── excelCharts.ts              # xlsx にネイティブグラフを追記（jszip + DrawingML）
     │   └── cache.ts                    # JSON ファイルキャッシュ
