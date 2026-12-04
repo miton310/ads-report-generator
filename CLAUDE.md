@@ -31,11 +31,13 @@
 | `/search-query` | 検索クエリ（広告費の多い順に上位50件）＋費用上位10クエリの横棒グラフ |
 | `/ad-group` | 広告グループ別（広告費の多い順）＋費用上位10件の横棒グラフ |
 | `/report?customerId&year&month` | まとめて PDF 用の印刷ページ（上記すべてを縦に並べる） |
+| `/login` | ログイン（`APP_PASSWORD` を設定したときだけ使う） |
 
 ### API Route
 
 | エンドポイント | 用途 |
 |---|---|
+| `POST /api/auth/login` `{password}` ・ `POST /api/auth/logout` ・ `GET /api/auth/session` | ログイン・ログアウト・ログイン機能の有無（ログアウトボタン用） |
 | `GET /api/clients` | クライアント一覧（プルダウン用） |
 | `GET /api/reports?customerId&year&month` | 月次レポート（JSON） |
 | `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx、Google のみ 11 シート／Yahoo あり 22 シート） |
@@ -134,6 +136,10 @@ YAHOO_ADS_CLIENT_SECRET="..."
 YAHOO_ADS_REFRESH_TOKEN="..."          # pnpm yahoo:auth で取得
 YAHOO_ADS_API_VERSION="v20"            # 任意。既定 v20
 YAHOO_ADS_REDIRECT_URI="..."          # 任意。アプリ登録時のリダイレクト URI（既定 http://localhost:3000/api/yahoo-ads/callback）
+
+# ログイン（他の PC から使う場合は必須）
+APP_PASSWORD="..."                     # 設定すると全画面・全 API にログインが必要。未設定なら localhost からのみ使える
+AUTH_SECRET="..."                      # 任意。ログイン Cookie の署名鍵（未設定なら APP_PASSWORD から作る＝パスワードを変えると全員ログアウト）
 ```
 
 - 認証情報は 1 組（1 つの Google ユーザー）で全クライアント共通。そのユーザーが各広告アカウントに直接、または MCC 経由でアクセスできる必要がある
@@ -167,6 +173,16 @@ YAHOO_ADS_REDIRECT_URI="..."          # 任意。アプリ登録時のリダイ�
 - Google Ads API は各バージョンが約 1 年で提供終了する。終了すると全クエリが `Parser cannot parse input: expected a value` や `UNIMPLEMENTED: GRPC target method can't be resolved` で失敗する
 - 対処：`pnpm add google-ads-api@latest` → `pnpm exec tsc --noEmit` → 各画面と Excel を実データで確認
 - 2026-12 時点：google-ads-api 26.1.0（API v26）
+
+### ログイン認証・他の PC から使う
+
+- 実装：`src/proxy.ts`（Next.js 16 の Proxy＝旧 middleware。全画面・全 API の入口）、`src/lib/auth.ts`
+- `APP_PASSWORD` **なし**：`localhost` / `127.0.0.1` からのアクセスだけ許可（それ以外の Host は 403）。`pnpm dev` は 127.0.0.1 でしか待ち受けない
+- `APP_PASSWORD` **あり**：未ログインの画面は `/login` へ、API は 401。ログインは共通パスワード 1 つ、署名付き Cookie（httpOnly・30日）。失敗は 1 秒待たせ、15 分に 20 回失敗したら一時停止
+- 他の PC から使う手順：`.env.local` に `APP_PASSWORD` を書く → `pnpm build` → `pnpm start`（全インターフェースの 3000 番で待ち受ける）→ 他の PC から `http://<このPCのIP>:3000`
+  - 社内 LAN 以外に公開する場合は HTTPS（リバースプロキシなど）を前に置く。HTTP だとパスワードが平文で流れる
+  - Yahoo!広告 API の認可（`/api/yahoo-ads/auth`）はリダイレクト URI が localhost なので、サーバーの PC で行う
+- 画面はビルド時に静的に作られるため、ログアウトボタン（`src/components/LogoutButton.tsx`）は `/api/auth/session` に問い合わせてから出す
 
 ### Yahoo!広告 API（検索広告 API）
 
@@ -209,11 +225,14 @@ ads-report-generator/
 ├── pnpm-workspace.yaml         # pnpm のビルドスクリプト許可設定 + overrides（脆弱性のある間接依存の修正版を強制）
 ├── scripts/yahoo-auth.ts       # Yahoo!広告 API の認可（pnpm yahoo:auth）
 └── src/
+    ├── proxy.ts                        # 全リクエストの入口：ログイン確認（APP_PASSWORD なしなら localhost のみ許可）
     ├── app/
     │   ├── page.tsx                    # 月次レポート + Excel ダウンロード
+    │   ├── login/page.tsx              # ログイン
     │   ├── daily/ demographics/ search-query/ ad-group/   # 各レポート画面
     │   ├── report/page.tsx             # まとめて PDF（全レポートを1ページに）
     │   └── api/
+    │       ├── auth/login/ logout/ session/   # ログイン・ログアウト・ログイン機能の有無
     │       ├── clients/route.ts        # クライアント一覧
     │       ├── reports/
     │       │   ├── route.ts            # 月次（GET）/ Excel（POST）
@@ -221,10 +240,13 @@ ads-report-generator/
     │       └── yahoo-ads/auth/ callback/   # Yahoo!広告 API の認可（初回のみ）
     ├── components/
     │   ├── ClientSelector.tsx          # クライアント選択プルダウン
+    │   ├── LogoutButton.tsx            # ログアウト（ログインを使っているときだけ右下に表示）
     │   ├── charts/                     # 縦棒・横棒・構成比の帯グラフ（theme.ts に配色）
     │   └── reports/                    # 各レポートの表示部品（各画面と /report で共用）
     │                                   #   CombinedView（媒体合算）・YahooSection / useYahooReports（Yahoo の表示と取得）
     ├── lib/
+    │   ├── auth.ts                     # ログイン認証（パスワード照合・署名付き Cookie・総当たり対策）
+    │   ├── safeNextPath.ts             # ログイン後の戻り先の検証（画面とサーバーで共用）
     │   ├── clientConfig.ts             # data/clients.json の読み込み
     │   ├── format.ts                   # 画面表示の書式・日本語ラベル（デバイス・曜日・性別・年齢・マッチタイプ）
     │   ├── googleAdsClient.ts          # API クライアント生成（getCustomer）+ 月次・日別
@@ -269,6 +291,7 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 - 単体テストは対象ファイルの隣に `*.test.ts` で置く（`node:test` と `node:assert/strict`。追加の依存は入れない）。計算式・enum 変換・CSV 解析・合算を変えたらテストも直して `pnpm test` を通す
 - Excel のセルには文字列ではなく数値を入れ、表示形式（`numFmt`）で整える（% 指標は 1/100 して `0.00%`）
 - `.env.local`・`data/`・`.cache/` に認証情報やクライアント情報がある。これらをコミットしない。CLAUDE.md などリポジトリ内の文書にもクライアント名・顧客 ID を書かない
+- 新しい画面・API Route は `src/proxy.ts` で自動的にログイン必須になる。ログインなしで開く必要があるものだけ `PUBLIC_PATHS` に足す
 - 新しい API Route は既存と同じ `{ success, data?, error? }` 形式で返す。エラーメッセージは日本語で、例外からは `errorMessage()`（`src/lib/errorMessage.ts`）で取り出す（サーバーのログは英語のままでよい）
 - 画面の表示は `src/components/reports/*View.tsx` に書く（各画面と `/report` の両方に反映される）。書式・ラベルは `src/lib/format.ts` を使う
 - グラフは 2 軸にしない（費用と CV 数は別のグラフに分けて並べる）。色は `src/components/charts/theme.ts` の順で、項目ごとに固定（例：デバイス・性別）
@@ -278,9 +301,6 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 ## 既知の課題・未実装（TODO）
 
 2026-12-04 に洗い出し。上から優先度が高い順。
-
-### 安全面
-- 画面・API にログイン認証はない。localhost 限定で使う前提（他の PC から使う場合は認証を先に入れる）
 
 ### 追加機能（候補）
 - **PDF を直接ダウンロード**：今はブラウザの印刷画面で保存する。サーバー側でヘッドレスブラウザ（Playwright など）を使い `/report` を PDF にして返す
