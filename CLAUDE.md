@@ -183,6 +183,7 @@ pnpm install       # 依存関係のインストール
 pnpm dev           # 開発サーバー（http://localhost:3000。127.0.0.1 のみで待ち受け、他の PC からは接続できない）
 pnpm build         # 本番ビルド
 pnpm lint          # ESLint
+pnpm test          # 単体テスト（node:test + tsx。src/**/*.test.ts）
 pnpm exec tsc --noEmit   # 型チェック
 pnpm yahoo:auth    # Yahoo!広告 API の認可手順の表示・アカウント一覧（accounts）（scripts/yahoo-auth.ts）
 ```
@@ -256,6 +257,7 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 - **enum は数値を直書きせず `enumName(enums.Xxx, 値)`（`src/lib/googleAdsClient.ts`）で名前に変換する**。API の数値と名前の対応は直感と一致しない（例：Device は OTHER=5・CONNECTED_TV=6、SearchTermMatchType は BROAD=2・EXACT=3・PHRASE=4）。過去に直書きで取り違えが起きている
 - **クエリはキャンペーン・広告グループのステータスで絞り込まない**（管理画面の合計と一致させるため）。代わりに集計後 `hasActivity()`（`src/services/calculation.ts`）で実績ゼロの行を除外する
 - 新しい指標計算は `src/services/calculation.ts` の `calculateMetrics()` を使う
+- 単体テストは対象ファイルの隣に `*.test.ts` で置く（`node:test` と `node:assert/strict`。追加の依存は入れない）。計算式・enum 変換・CSV 解析・合算を変えたらテストも直して `pnpm test` を通す
 - Excel のセルには文字列ではなく数値を入れ、表示形式（`numFmt`）で整える（% 指標は 1/100 して `0.00%`）
 - `.env.local`・`data/`・`.cache/` に認証情報やクライアント情報がある。これらをコミットしない。CLAUDE.md などリポジトリ内の文書にもクライアント名・顧客 ID を書かない
 - 新しい API Route は既存と同じ `{ success, data?, error? }` 形式で返す。エラーメッセージは日本語で、例外からは `errorMessage()`（`src/lib/errorMessage.ts`）で取り出す（サーバーのログは英語のままでよい）
@@ -270,9 +272,6 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 
 ### 安全面
 - 画面・API にログイン認証はない。localhost 限定で使う前提（他の PC から使う場合は認証を先に入れる）
-
-### 片付け
-- テストがない。まず `calculation.ts`（計算式）と `enumName()`（enum 変換）の単体テスト
 
 ### 追加機能（候補）
 - **前月比・前年同月比**をサマリーに表示（12ヶ月分は `/api/reports/overview` で取得済み）
