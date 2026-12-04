@@ -1,16 +1,6 @@
-import { GoogleAdsApi } from 'google-ads-api';
+import { getCustomer } from '@/lib/googleAdsClient';
 import { AdGroupMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-
-// Google Ads APIクライアントの初期化
-function createGoogleAdsClient() {
-  const client = new GoogleAdsApi({
-    client_id: process.env.GOOGLE_ADS_CLIENT_ID || '',
-    client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET || '',
-    developer_token: process.env.GOOGLE_ADS_DEVELOPER_TOKEN || '',
-  });
-  return client;
-}
 
 /**
  * 広告グループ別レポートデータの取得
@@ -22,11 +12,7 @@ export async function getAdGroupReport(
   month: number
 ): Promise<AdGroupMetrics[]> {
   try {
-    const client = createGoogleAdsClient();
-    const customer = client.Customer({
-      customer_id: customerId,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    });
+    const customer = await getCustomer(customerId);
 
     // 月の開始日と終了日を計算
     const startDate = startOfMonth(new Date(year, month - 1));

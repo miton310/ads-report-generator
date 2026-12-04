@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ClientSelector from '@/components/ClientSelector';
 import Link from 'next/link';
 import { MonthlyReport } from '@/types';
 
@@ -103,7 +104,7 @@ export default function Home() {
     <div className="min-h-screen bg-gray-50 py-12 px-4">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-4xl font-bold text-gray-900">Google 広告月次レポート（6209689093）</h1>
+          <h1 className="text-4xl font-bold text-gray-900">Google 広告月次レポート</h1>
           <div className="flex gap-4">
             <Link
               href="/daily"
@@ -135,18 +136,7 @@ export default function Home() {
         {/* 入力フォーム */}
         <div className="bg-white shadow-md rounded-lg p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                顧客ID
-              </label>
-              <input
-                type="text"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                placeholder="6209689093"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
-              />
-            </div>
+            <ClientSelector value={customerId} onChange={setCustomerId} />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 年

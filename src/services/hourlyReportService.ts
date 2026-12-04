@@ -1,19 +1,6 @@
-import { GoogleAdsApi } from 'google-ads-api';
+import { getCustomer } from '@/lib/googleAdsClient';
 import { HourlyData } from '@/types';
 import { format, subDays } from 'date-fns';
-
-/**
- * Create Google Ads API client
- */
-function createGoogleAdsClient() {
-  const client = new GoogleAdsApi({
-    client_id: process.env.GOOGLE_ADS_CLIENT_ID || '',
-    client_secret: process.env.GOOGLE_ADS_CLIENT_SECRET || '',
-    developer_token: process.env.GOOGLE_ADS_DEVELOPER_TOKEN || '',
-  });
-
-  return client;
-}
 
 /**
  * Get hourly report for past 30 days
@@ -22,11 +9,7 @@ function createGoogleAdsClient() {
  */
 export async function getHourlyReport(customerId: string): Promise<HourlyData[]> {
   try {
-    const client = createGoogleAdsClient();
-    const customer = client.Customer({
-      customer_id: customerId,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    });
+    const customer = await getCustomer(customerId);
 
     // Calculate date range: past 30 days
     const endDate = new Date();

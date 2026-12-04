@@ -1,6 +1,7 @@
 import { GoogleAdsApi } from 'google-ads-api';
 import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics, GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { findClient, normalizeCustomerId } from '@/lib/clientConfig';
 
 // Google Ads APIクライアントの初期化
 export function createGoogleAdsClient() {
@@ -13,6 +14,20 @@ export function createGoogleAdsClient() {
   return client;
 }
 
+/**
+ * 顧客（広告アカウント）用の API クライアントを取得。
+ * data/clients.json に loginCustomerId（MCC）があれば login-customer-id として付与する
+ */
+export async function getCustomer(customerId: string) {
+  const id = normalizeCustomerId(customerId);
+  const config = await findClient(id);
+  return createGoogleAdsClient().Customer({
+    customer_id: id,
+    refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
+    ...(config?.loginCustomerId ? { login_customer_id: config.loginCustomerId } : {}),
+  });
+}
+
 // 月間レポートデータの取得
 export async function getMonthlyReport(
   customerId: string,
@@ -20,11 +35,7 @@ export async function getMonthlyReport(
   month: number
 ): Promise<{ campaigns: CampaignData[]; summary: GoogleAdsMetrics }> {
   try {
-    const client = createGoogleAdsClient();
-    const customer = client.Customer({
-      customer_id: customerId,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    });
+    const customer = await getCustomer(customerId);
 
     // 月の開始日と終了日を計算
     const startDate = startOfMonth(new Date(year, month - 1));
@@ -146,11 +157,7 @@ export async function getMonthlyReport(
 // 顧客情報の取得
 export async function getCustomerInfo(customerId: string): Promise<{ name: string }> {
   try {
-    const client = createGoogleAdsClient();
-    const customer = client.Customer({
-      customer_id: customerId,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    });
+    const customer = await getCustomer(customerId);
 
     const query = `
       SELECT
@@ -182,11 +189,7 @@ export async function getDailyReport(
   summary: DailyMetrics
 }> {
   try {
-    const client = createGoogleAdsClient();
-    const customer = client.Customer({
-      customer_id: customerId,
-      refresh_token: process.env.GOOGLE_ADS_REFRESH_TOKEN || '',
-    });
+    const customer = await getCustomer(customerId);
 
     // Calculate start and end dates for the month
     const startDate = startOfMonth(new Date(year, month - 1));

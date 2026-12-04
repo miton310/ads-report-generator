@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ClientSelector from '@/components/ClientSelector';
 import Link from 'next/link';
 import { AdGroupReport } from '@/types';
 
@@ -93,18 +94,7 @@ export default function AdGroupPage() {
 
         <div className="bg-white rounded-lg shadow p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                顧客ID
-              </label>
-              <input
-                type="text"
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900"
-                placeholder="例: 1234567890"
-              />
-            </div>
+            <ClientSelector value={customerId} onChange={setCustomerId} />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 年
