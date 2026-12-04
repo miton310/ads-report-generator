@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "axios": "^1.13.2",
-    "data-fns": "^1.1.0",
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.3",
     "exceljs": "^4.4.0",

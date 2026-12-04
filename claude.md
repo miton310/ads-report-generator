@@ -204,4 +204,3 @@ ads-report-generator/
 - 地域名の対応表が 12 都県のみ（`demographicClient.ts`）。それ以外は地域コードの数字で表示される
 - 画面の ROAS 表示に「%」が付いていない（値は % 値）
 - 画面にグラフがない（表のみ）
-- `package.json` の `data-fns`（`date-fns` の打ち間違いと思われる無関係パッケージ）を削除する
