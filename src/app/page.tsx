@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
+import MonthlyView from '@/components/reports/MonthlyView';
 import Link from 'next/link';
-import { MonthlyReport } from '@/types';
+import OverviewView from '@/components/reports/OverviewView';
+import { ExcelReportData, MonthlyReport } from '@/types';
 
 export default function Home() {
   const [customerId, setCustomerId] = useState('');
@@ -16,6 +18,7 @@ export default function Home() {
 
   const [loading, setLoading] = useState(false);
   const [report, setReport] = useState<MonthlyReport | null>(null);
+  const [overview, setOverview] = useState<ExcelReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Get available months (current month and earlier)
@@ -36,20 +39,26 @@ export default function Home() {
     setLoading(true);
     setError(null);
     setReport(null);
+    setOverview(null);
 
     try {
-      const response = await fetch(
-        `/api/reports?customerId=${customerId}&year=${year}&month=${month}`
+      const query = `customerId=${customerId}&year=${year}&month=${month}`;
+      const [monthly, trend] = await Promise.all(
+        [`/api/reports?${query}`, `/api/reports/overview?${query}`].map((url) =>
+          fetch(url).then((res) => res.json())
+        )
       );
-      const data = await response.json();
 
-      if (!data.success) {
-        throw new Error(data.error || 'ãƒ¬ãƒãƒ¼ãƒˆã®ç”Ÿæˆã«å¤±æ•—ã—ã¾ã—ãŸ');
+      for (const data of [monthly, trend]) {
+        if (!data.success) {
+          throw new Error(data.error || 'ƒŒƒ|[ƒg‚Ì¶¬‚É¸”s‚µ‚Ü‚µ‚½');
+        }
       }
 
-      setReport(data.data);
+      setReport(monthly.data);
+      setOverview(trend.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ä¸æ˜ãªã‚¨ãƒ©ãƒ¼ãŒç™ºç”Ÿã—ã¾ã—ãŸ');
+      setError(err instanceof Error ? err.message : '•s–¾‚ÈƒGƒ‰[‚ª”­¶‚µ‚Ü‚µ‚½');
     } finally {
       setLoading(false);
     }
@@ -73,7 +82,7 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        throw new Error('Excelã®ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰ã«å¤±æ•—ã—ã¾ã—ãŸ');
+        throw new Error('Excel‚Ìƒ_ƒEƒ“ƒ[ƒh‚É¸”s‚µ‚Ü‚µ‚½');
       }
 
       const blob = await response.blob();
@@ -86,60 +95,54 @@ export default function Home() {
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ä¸æ˜ãªã‚¨ãƒ©ãƒ¼ãŒç™ºç”Ÿã—ã¾ã—ãŸ');
+      setError(err instanceof Error ? err.message : '•s–¾‚ÈƒGƒ‰[‚ª”­¶‚µ‚Ü‚µ‚½');
     } finally {
       setLoading(false);
     }
   };
 
-  const formatNumber = (num: number) => {
-    return num.toLocaleString('ja-JP');
-  };
 
-  const formatCurrency = (num: number) => {
-    return `Â¥${Math.round(num).toLocaleString('ja-JP')}`;
-  };
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4">
       <div className="max-w-7xl mx-auto">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-4xl font-bold text-gray-900">Google åºƒå‘Šæœˆæ¬¡ãƒ¬ãƒãƒ¼ãƒˆ</h1>
+          <h1 className="text-4xl font-bold text-gray-900">Google LŒŸƒŒƒ|[ƒg</h1>
           <div className="flex gap-4">
             <Link
               href="/daily"
               className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
             >
-              æ—¥åˆ¥ãƒ¬ãƒãƒ¼ãƒˆ
+              “ú•ÊƒŒƒ|[ƒg
             </Link>
             <Link
               href="/demographics"
               className="px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700"
             >
-              ãƒ‡ãƒ¢ã‚°ãƒ©ãƒ•ã‚£ãƒƒã‚¯
+              ƒfƒ‚ƒOƒ‰ƒtƒBƒbƒN
             </Link>
             <Link
               href="/search-query"
               className="px-4 py-2 bg-orange-600 text-white rounded-md hover:bg-orange-700"
             >
-              æ¤œç´¢ã‚¯ã‚¨ãƒª
+              ŒŸõƒNƒGƒŠ
             </Link>
             <Link
               href="/ad-group"
               className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
             >
-              åºƒå‘Šã‚°ãƒ«ãƒ¼ãƒ—åˆ¥
+              LƒOƒ‹[ƒv•Ê
             </Link>
           </div>
         </div>
 
-        {/* å…¥åŠ›ãƒ•ã‚©ãƒ¼ãƒ  */}
+        {/* “ü—ÍƒtƒH[ƒ€ */}
         <div className="bg-white shadow-md rounded-lg p-6 mb-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
             <ClientSelector value={customerId} onChange={setCustomerId} />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                å¹´
+                ”N
               </label>
               <input
                 type="number"
@@ -150,7 +153,7 @@ export default function Home() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                æœˆ
+                Œ
               </label>
               <select
                 value={month}
@@ -159,7 +162,7 @@ export default function Home() {
               >
                 {getAvailableMonths().map((m) => (
                   <option key={m} value={m}>
-                    {m}æœˆ
+                    {m}Œ
                   </option>
                 ))}
               </select>
@@ -172,142 +175,30 @@ export default function Home() {
               disabled={loading || !customerId}
               className="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {loading ? 'ãƒ¬ãƒãƒ¼ãƒˆç”Ÿæˆä¸­...' : 'ãƒ¬ãƒãƒ¼ãƒˆç”Ÿæˆ'}
+              {loading ? 'ƒŒƒ|[ƒg¶¬’†...' : 'ƒŒƒ|[ƒg¶¬'}
             </button>
             <button
               onClick={handleDownloadExcel}
               disabled={loading || !customerId}
               className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {loading ? 'ãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰ä¸­...' : 'Excelãƒ€ã‚¦ãƒ³ãƒ­ãƒ¼ãƒ‰'}
+              {loading ? 'ƒ_ƒEƒ“ƒ[ƒh’†...' : 'Excelƒ_ƒEƒ“ƒ[ƒh'}
             </button>
           </div>
         </div>
 
-        {/* ã‚¨ãƒ©ãƒ¼è¡¨ç¤º */}
+        {/* ƒGƒ‰[•\¦ */}
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-8">
             {error}
           </div>
         )}
 
-        {/* ãƒ¬ãƒãƒ¼ãƒˆè¡¨ç¤º */}
-        {report && (
+        {/* ƒŒƒ|[ƒg•\¦ */}
+        {report && overview && (
           <div className="space-y-6">
-            {/* ã‚µãƒãƒªãƒ¼ */}
-            <div className="bg-white shadow-md rounded-lg p-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-4">
-                å…¨ä½“ã‚µãƒãƒªãƒ¼ - {report.year}å¹´{report.month}æœˆ
-              </h2>
-              {report.customerName && (
-                <p className="text-gray-600 mb-4">é¡§å®¢: {report.customerName}</p>
-              )}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-blue-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">è¡¨ç¤ºå›æ•°</p>
-                  <p className="text-2xl font-bold text-blue-600">
-                    {formatNumber(report.summary.impressions)}
-                  </p>
-                </div>
-                <div className="bg-green-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">ã‚¯ãƒªãƒƒã‚¯æ•°</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {formatNumber(report.summary.clicks)}
-                  </p>
-                </div>
-                <div className="bg-red-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">ã‚³ã‚¹ãƒˆ</p>
-                  <p className="text-2xl font-bold text-red-600">
-                    {formatCurrency(report.summary.cost)}
-                  </p>
-                </div>
-                <div className="bg-purple-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">ã‚³ãƒ³ãƒãƒ¼ã‚¸ãƒ§ãƒ³æ•°</p>
-                  <p className="text-2xl font-bold text-purple-600">
-                    {report.summary.conversions.toFixed(2)}
-                  </p>
-                </div>
-                <div className="bg-yellow-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">CTR</p>
-                  <p className="text-2xl font-bold text-yellow-600">
-                    {report.summary.ctr.toFixed(2)}%
-                  </p>
-                </div>
-                <div className="bg-indigo-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">CPC</p>
-                  <p className="text-2xl font-bold text-indigo-600">
-                    {formatCurrency(report.summary.cpc)}
-                  </p>
-                </div>
-                <div className="bg-pink-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">CPA</p>
-                  <p className="text-2xl font-bold text-pink-600">
-                    {formatCurrency(report.summary.cpa)}
-                  </p>
-                </div>
-                <div className="bg-teal-50 p-4 rounded">
-                  <p className="text-sm text-gray-600">ROAS</p>
-                  <p className="text-2xl font-bold text-teal-600">
-                    {report.summary.roas.toFixed(2)}%
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* ã‚­ãƒ£ãƒ³ãƒšãƒ¼ãƒ³è©³ç´° */}
-            <div className="bg-white shadow-md rounded-lg p-6">
-              <h2 className="text-2xl font-bold text-gray-900 mb-4">ã‚­ãƒ£ãƒ³ãƒšãƒ¼ãƒ³åˆ¥è©³ç´°</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-gray-700 uppercase bg-gray-100">
-                    <tr>
-                      <th className="px-4 py-3">ã‚­ãƒ£ãƒ³ãƒšãƒ¼ãƒ³å</th>
-                      <th className="px-4 py-3 text-right">è¡¨ç¤ºå›æ•°</th>
-                      <th className="px-4 py-3 text-right">ã‚¯ãƒªãƒƒã‚¯æ•°</th>
-                      <th className="px-4 py-3 text-right">ã‚³ã‚¹ãƒˆ</th>
-                      <th className="px-4 py-3 text-right">CVæ•°</th>
-                      <th className="px-4 py-3 text-right">CTR</th>
-                      <th className="px-4 py-3 text-right">CPC</th>
-                      <th className="px-4 py-3 text-right">CPA</th>
-                      <th className="px-4 py-3 text-right">ROAS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.campaigns.map((campaign) => (
-                      <tr key={campaign.campaignId} className="border-b hover:bg-gray-50">
-                        <td className="px-4 py-3 font-medium text-gray-900">
-                          {campaign.campaignName}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {formatNumber(campaign.impressions)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {formatNumber(campaign.clicks)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {formatCurrency(campaign.cost)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {campaign.conversions.toFixed(2)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {campaign.ctr.toFixed(2)}%
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {formatCurrency(campaign.cpc)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {formatCurrency(campaign.cpa)}
-                        </td>
-                        <td className="px-4 py-3 text-right text-gray-900">
-                          {campaign.roas.toFixed(2)}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <MonthlyView report={report} />
+            <OverviewView data={overview} />
           </div>
         )}
       </div>

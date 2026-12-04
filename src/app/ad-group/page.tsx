@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import ClientSelector from '@/components/ClientSelector';
+import AdGroupView from '@/components/reports/AdGroupView';
 import Link from 'next/link';
 import { AdGroupReport } from '@/types';
 
@@ -38,21 +39,9 @@ export default function AdGroupPage() {
     }
   };
 
-  const formatNumber = (num: number) => {
-    return num.toLocaleString('ja-JP');
-  };
 
-  const formatCurrency = (num: number) => {
-    return `¥${Math.round(num).toLocaleString('ja-JP')}`;
-  };
 
-  const formatPercent = (num: number) => {
-    return `${num.toFixed(2)}%`;
-  };
 
-  const formatDecimal = (num: number) => {
-    return num.toFixed(2);
-  };
 
   return (
     <div className="min-h-screen bg-gray-50 py-12 px-4">
@@ -135,113 +124,7 @@ export default function AdGroupPage() {
           </div>
         )}
 
-        {report && (
-          <>
-            <div className="bg-white rounded-lg shadow p-6 mb-8">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">レポート情報</h2>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div>
-                  <p className="text-sm text-gray-600">顧客名</p>
-                  <p className="font-medium">{report.customerName || report.customerId}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">対象期間</p>
-                  <p className="font-medium">{report.year}年{report.month}月</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">広告グループ数</p>
-                  <p className="font-medium">{report.adGroups.length}件</p>
-                </div>
-                <div>
-                  <p className="text-sm text-gray-600">生成日時</p>
-                  <p className="font-medium">
-                    {new Date(report.generatedAt).toLocaleString('ja-JP')}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-lg shadow overflow-hidden">
-              <div className="px-6 py-4 border-b border-gray-200">
-                <h2 className="text-xl font-bold text-gray-900">広告グループ別詳細</h2>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        キャンペーン名
-                      </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        広告グループ名
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        表示回数
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        クリック数
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        クリック率
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        クリック単価
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        広告費用
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        CV数
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        転換率
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        転換コスト
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {report.adGroups.map((ag, index) => (
-                      <tr key={index} className="hover:bg-gray-50">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {ag.campaignName}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                          {ag.adGroupName}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatNumber(ag.impressions)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatNumber(ag.clicks)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatPercent(ag.ctr)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatCurrency(ag.cpc)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">
-                          {formatCurrency(ag.cost)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatDecimal(ag.conversions)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatPercent(ag.conversionRate)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">
-                          {formatCurrency(ag.cpa)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </>
-        )}
+        {report && <AdGroupView report={report} />}
       </div>
     </div>
   );
