@@ -15,16 +15,19 @@
 - **クライアント選択**：`data/clients.json` に登録したクライアント（Google 広告アカウント）を各画面のプルダウンで選ぶ（選択はブラウザに記憶）
 - **画面表示**：月次・日別・デモグラフィック・検索クエリ・広告グループ別の各レポート
 - **Excel 出力**：月次画面の「Excel ダウンロード」で 3 シート構成の Excel を生成（下記）
+- **まとめて PDF**：月次画面の「まとめてPDF」で `/report` を開き、1クライアント・1ヶ月分の全レポートを1ページに並べる。「PDFで保存」でブラウザの印刷（A4 横）から PDF にする（サーバー側で PDF は生成しない）
+- **グラフ**：画面のグラフは自前の HTML/CSS 部品（`src/components/charts/`）。印刷にもそのまま出る
 
 ### 画面
 
 | パス | 内容 |
 |---|---|
-| `/` | 月次レポート（全体サマリー＋キャンペーン別）＋ Excel ダウンロード |
+| `/` | 月次レポート（全体サマリー＋キャンペーン別）＋ Excel と同じ内容（12ヶ月推移・デバイス別・上位10件）＋ Excel ダウンロード |
 | `/daily` | 日別・曜日別・時間帯別・デバイス別 |
 | `/demographics` | 性別×デバイス・年齢別・地域別（上位20件） |
 | `/search-query` | 検索クエリ（広告費の多い順に上位50件） |
 | `/ad-group` | 広告グループ別（広告費の多い順） |
+| `/report?customerId&year&month` | まとめて PDF 用の印刷ページ（上記すべてを縦に並べる） |
 
 ### API Route
 
@@ -34,6 +37,7 @@
 | `GET /api/reports?customerId&year&month` | 月次レポート（JSON） |
 | `POST /api/reports` `{customerId, year, month}` | Excel レポート（.xlsx） |
 | `GET /api/reports/daily` `/demographic` `/search-query` `/ad-group` | 各画面のデータ（クエリは同じ） |
+| `GET /api/reports/overview?customerId&year&month` | Excel と同じデータ（12ヶ月・デバイス別・上位10件）を JSON で |
 | `GET /api/reports/hourly?customerId` | 直近30日の時間帯別（現在どの画面からも未使用） |
 
 ### 出力内容（Excel：Google 広告のみ。Yahoo 広告は未対応）
@@ -145,15 +149,19 @@ ads-report-generator/
     ├── app/
     │   ├── page.tsx                    # 月次レポート + Excel ダウンロード
     │   ├── daily/ demographics/ search-query/ ad-group/   # 各レポート画面
+    │   ├── report/page.tsx             # まとめて PDF（全レポートを1ページに）
     │   └── api/
     │       ├── clients/route.ts        # クライアント一覧
     │       └── reports/
     │           ├── route.ts            # 月次（GET）/ Excel（POST）
-    │           └── daily/ demographic/ search-query/ ad-group/ hourly/
+    │           └── daily/ demographic/ search-query/ ad-group/ overview/ hourly/
     ├── components/
-    │   └── ClientSelector.tsx          # クライアント選択プルダウン
+    │   ├── ClientSelector.tsx          # クライアント選択プルダウン
+    │   ├── charts/                     # 縦棒・横棒・構成比の帯グラフ（theme.ts に配色）
+    │   └── reports/                    # 各レポートの表示部品（各画面と /report で共用）
     ├── lib/
     │   ├── clientConfig.ts             # data/clients.json の読み込み
+    │   ├── format.ts                   # 画面表示の書式・日本語ラベル（デバイス・曜日・性別・年齢・マッチタイプ）
     │   ├── googleAdsClient.ts          # API クライアント生成（getCustomer）+ 月次・日別
     │   ├── demographicClient.ts        # デモグラフィック
     │   ├── searchQueryClient.ts        # 検索クエリ
@@ -189,6 +197,8 @@ ads-report-generator/
 - Excel のセルには文字列ではなく数値を入れ、表示形式（`numFmt`）で整える（% 指標は 1/100 して `0.00%`）
 - `.env.local`・`data/`・`.cache/` に認証情報やクライアント情報がある。これらをコミットしない。CLAUDE.md などリポジトリ内の文書にもクライアント名・顧客 ID を書かない
 - 新しい API Route は既存と同じ `{ success, data?, error? }` 形式で返す
+- 画面の表示は `src/components/reports/*View.tsx` に書く（各画面と `/report` の両方に反映される）。書式・ラベルは `src/lib/format.ts` を使う
+- グラフは 2 軸にしない（費用と CV 数は別のグラフに分けて並べる）。色は `src/components/charts/theme.ts` の順で、項目ごとに固定（例：デバイス・性別）
 
 ---
 
@@ -201,4 +211,3 @@ ads-report-generator/
 
 ### 既存画面の課題
 - 性別・年齢・広告グループは P-MAX キャンペーンの実績を含まない（API の gender_view / age_range_view / ad_group に P-MAX が出ないため）。アカウント合計より小さくなるのは仕様
-- 画面にグラフがない（表のみ）
