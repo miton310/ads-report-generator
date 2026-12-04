@@ -2,7 +2,8 @@ import { getMonthlyReport, getCustomerInfo, getDailyReport } from '@/lib/googleA
 import { getDemographicReport } from '@/lib/demographicClient';
 import { getSearchQueryReport } from '@/lib/searchQueryClient';
 import { getAdGroupReport } from '@/lib/adGroupClient';
-import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport } from '@/types';
+import { getExcelReportData } from '@/lib/excelReportClient';
+import { MonthlyReport, DailyReport, DemographicReport, SearchQueryReport, AdGroupReport, ExcelReportData } from '@/types';
 import { getCacheFilePath, readCache, writeCache } from '@/lib/cache';
 
 /**
@@ -276,6 +277,44 @@ export async function generateAdGroupReport(
     console.error('Error generating ad group report:', error);
     throw new Error(
       `Failed to generate ad group report: ${error instanceof Error ? error.message : 'Unknown error'}`
+    );
+  }
+}
+
+/**
+ * Excel レポート（月別要約・デバイス別・キャンペーン要約）用データ生成
+ */
+export async function generateExcelReportData(
+  customerId: string,
+  year: number,
+  month: number
+): Promise<ExcelReportData> {
+  const cacheFilePath = getCacheFilePath('excel', customerId, year, month);
+  const cached = readCache<ExcelReportData>(cacheFilePath);
+  if (cached) {
+    console.log('Cache hit: excel report');
+    return cached;
+  }
+
+  console.log('Cache miss: fetching from Google Ads API');
+  try {
+    const [customerInfo, data] = await Promise.all([
+      getCustomerInfo(customerId),
+      getExcelReportData(customerId, year, month),
+    ]);
+
+    const report: ExcelReportData = {
+      ...data,
+      customerName: customerInfo.name,
+      generatedAt: new Date().toISOString(),
+    };
+
+    writeCache(cacheFilePath, report);
+    return report;
+  } catch (error) {
+    console.error('Error generating excel report data:', error);
+    throw new Error(
+      `Failed to generate excel report data: ${error instanceof Error ? error.message : 'Unknown error'}`
     );
   }
 }

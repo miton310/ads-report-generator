@@ -10,7 +10,7 @@ const CACHE_TTL = parseInt(process.env.CACHE_TTL || '3600000', 10);
 /**
  * キャッシュファイルのパスを取得
  */
-export function getCacheFilePath(type: 'daily' | 'monthly', customerId: string, year: number, month: number): string {
+export function getCacheFilePath(type: string, customerId: string, year: number, month: number): string {
   return path.join(CACHE_DIR, `${type}_${customerId}_${year}_${month}.json`);
 }
 

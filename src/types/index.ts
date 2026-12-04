@@ -266,6 +266,41 @@ export interface AdGroupReportResponse {
   error?: string;
 }
 
+// ===== Excel レポート（3シート）=====
+
+// API から取得する加算可能な基礎値
+export interface BaseMetrics {
+  impressions: number;
+  clicks: number;
+  cost: number;
+  conversions: number;
+  revenue: number; // コンバージョン値
+  topImpressionPercentage: number; // 上部表示率（0〜1、API 値そのまま）
+}
+
+// 基礎値 + 計算指標（% 指標は 100 倍した値）
+export interface ReportMetrics extends BaseMetrics {
+  ctr: number;
+  cpc: number;
+  conversionRate: number;
+  cpa: number;
+  revenuePerConversion: number;
+  roas: number;
+}
+
+export interface ExcelReportData {
+  year: number;
+  month: number;
+  customerId: string;
+  customerName?: string;
+  monthly: (ReportMetrics & { month: string })[]; // "YYYY-MM"、古い順に12件
+  monthlyTotal: ReportMetrics;
+  devices: (ReportMetrics & { device: string })[];
+  deviceTotal: ReportMetrics;
+  topCampaigns: (ReportMetrics & { campaignId: string; campaignName: string })[];
+  generatedAt: string;
+}
+
 // Yahoo Ads report data type definitions (for future use)
 export interface YahooAdsMetrics {
   date: string;

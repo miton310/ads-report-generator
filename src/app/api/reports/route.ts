@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { generateMonthlyReport } from '@/services/reportService';
+import { generateMonthlyReport, generateExcelReportData } from '@/services/reportService';
 import { generateExcelReport } from '@/lib/excelGenerator';
 import { ReportRequest, ReportResponse } from '@/types';
 
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const report = await generateMonthlyReport(customerId, year, month);
+    const report = await generateExcelReportData(customerId, year, month);
     const excelBuffer = await generateExcelReport(report);
 
     const fileName = `google_ads_report_${year}_${String(month).padStart(2, '0')}_${customerId}.xlsx`;
