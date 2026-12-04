@@ -37,7 +37,7 @@ export async function getClients(): Promise<AdsClient[]> {
 
   if (raw !== null) {
     const parsed = JSON.parse(raw) as Partial<AdsClient>[];
-    if (!Array.isArray(parsed)) throw new Error('data/clients.json must be an array');
+    if (!Array.isArray(parsed)) throw new Error('data/clients.json は配列（[ ... ]）で書いてください');
     return parsed
       .filter((c) => c.customerId)
       .map((c) => {

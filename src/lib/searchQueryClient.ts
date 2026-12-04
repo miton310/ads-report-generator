@@ -2,6 +2,7 @@ import { enums } from 'google-ads-api';
 import { getCustomer, enumName } from '@/lib/googleAdsClient';
 import { SearchQueryMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * 検索クエリレポートデータの取得
@@ -103,8 +104,6 @@ export async function getSearchQueryReport(
     return searchQueries.slice(0, TOP_SEARCH_QUERIES);
   } catch (error) {
     console.error('Error fetching search query report data:', error);
-    throw new Error(
-      `Failed to fetch search query report data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(errorMessage(error));
   }
 }

@@ -8,6 +8,7 @@ import YahooSection from '@/components/reports/YahooSection';
 import { useYahooReports } from '@/components/reports/useYahooReports';
 import Link from 'next/link';
 import { DailyReport } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 export default function DailyReportPage() {
   const [customerId, setCustomerId] = useState('');
@@ -50,12 +51,12 @@ export default function DailyReportPage() {
       const data = await response.json();
 
       if (!data.success) {
-        throw new Error(data.error || 'Failed to generate report');
+        throw new Error(data.error || 'レポートの作成に失敗しました');
       }
 
       setReport(data.data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }

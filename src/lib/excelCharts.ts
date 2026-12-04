@@ -174,7 +174,7 @@ export async function addCharts(xlsx: Buffer, charts: ChartSpec[]): Promise<Buff
   for (const [sheetId, specs] of bySheet) {
     const sheetPath = `xl/worksheets/sheet${sheetId}.xml`;
     const sheetFile = zip.file(sheetPath);
-    if (!sheetFile) throw new Error(`Worksheet not found: ${sheetPath}`);
+    if (!sheetFile) throw new Error(`Excel のシートが見つかりません：${sheetPath}`);
 
     // グラフ本体
     const chartRels: { spec: ChartSpec; relId: string }[] = [];

@@ -4,6 +4,7 @@ import { hasActivity } from '@/services/calculation';
 import { resolveGeoTargetNames } from '@/lib/geoTargets';
 import { GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * デモグラフィックレポートデータの取得
@@ -246,8 +247,6 @@ export async function getDemographicReport(
     return { genderData, locationData, ageData };
   } catch (error) {
     console.error('Error fetching demographic report data:', error);
-    throw new Error(
-      `Failed to fetch demographic report data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(errorMessage(error));
   }
 }

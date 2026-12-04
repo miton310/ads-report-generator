@@ -43,7 +43,6 @@
 | `GET /api/reports/yahoo?customerId&year&month` | Yahoo!広告の全レポート（月次・12ヶ月・日別・検索クエリ・広告グループ・地域）。Yahoo 未設定のクライアントは `data: null` |
 | `GET /api/reports/daily` `/demographic` `/search-query` `/ad-group` | 各画面のデータ（クエリは同じ） |
 | `GET /api/reports/overview?customerId&year&month` | Excel と同じデータ（12ヶ月・デバイス別・上位10件）を JSON で |
-| `GET /api/reports/hourly?customerId` | 直近30日の時間帯別（現在どの画面からも未使用） |
 
 ### 出力内容（Excel）
 
@@ -208,7 +207,7 @@ ads-report-generator/
     │       ├── clients/route.ts        # クライアント一覧
     │       ├── reports/
     │       │   ├── route.ts            # 月次（GET）/ Excel（POST）
-    │       │   └── daily/ demographic/ search-query/ ad-group/ overview/ hourly/ yahoo/
+    │       │   └── daily/ demographic/ search-query/ ad-group/ overview/ yahoo/
     │       └── yahoo-ads/auth/ callback/   # Yahoo!広告 API の認可（初回のみ）
     ├── components/
     │   ├── ClientSelector.tsx          # クライアント選択プルダウン
@@ -226,13 +225,13 @@ ads-report-generator/
     │   ├── excelGenerator.ts           # Excel 生成（exceljs）
     │   ├── excelCharts.ts              # xlsx にネイティブグラフを追記（jszip + DrawingML）
     │   ├── yahooAdsClient.ts           # Yahoo!広告 API（OAuth・レポートの作成→ダウンロード・CSV 解析）
+    │   ├── errorMessage.ts             # 例外 → 画面に出すメッセージ（google-ads-api のエラーにも対応）
     │   ├── yahooReportClient.ts        # Yahoo の CSV を Google と同じ型（月次・12ヶ月・日別など）に変換
     │   └── cache.ts                    # JSON ファイルキャッシュ
     ├── services/
     │   ├── reportService.ts            # キャッシュ確認 → API 取得 → 保存（Yahoo は generateYahooReports、キャッシュ種別 yahoo）
     │   ├── calculation.ts              # 計算式
-    │   ├── combine.ts                  # Google ＋ Yahoo の合算（媒体別・12ヶ月・デバイス別）
-    │   └── hourlyReportService.ts      # 直近30日の時間帯別
+    │   └── combine.ts                  # Google ＋ Yahoo の合算（媒体別・12ヶ月・デバイス別）
     └── types/index.ts                  # 型定義
 ```
 
@@ -259,7 +258,7 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 - 新しい指標計算は `src/services/calculation.ts` の `calculateMetrics()` を使う
 - Excel のセルには文字列ではなく数値を入れ、表示形式（`numFmt`）で整える（% 指標は 1/100 して `0.00%`）
 - `.env.local`・`data/`・`.cache/` に認証情報やクライアント情報がある。これらをコミットしない。CLAUDE.md などリポジトリ内の文書にもクライアント名・顧客 ID を書かない
-- 新しい API Route は既存と同じ `{ success, data?, error? }` 形式で返す
+- 新しい API Route は既存と同じ `{ success, data?, error? }` 形式で返す。エラーメッセージは日本語で、例外からは `errorMessage()`（`src/lib/errorMessage.ts`）で取り出す（サーバーのログは英語のままでよい）
 - 画面の表示は `src/components/reports/*View.tsx` に書く（各画面と `/report` の両方に反映される）。書式・ラベルは `src/lib/format.ts` を使う
 - グラフは 2 軸にしない（費用と CV 数は別のグラフに分けて並べる）。色は `src/components/charts/theme.ts` の順で、項目ごとに固定（例：デバイス・性別）
 
@@ -273,9 +272,6 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 - 画面・API にログイン認証はない。localhost 限定で使う前提（他の PC から使う場合は認証を先に入れる）
 
 ### 片付け
-- 未使用のコード：`/api/reports/hourly` と `hourlyReportService.ts`、`generateMultipleReports`（`reportService.ts`）、`googleAdsClient.ts` の未使用型 import（lint 警告 3 件）
-- エラーメッセージの日本語・英語が混在
-- このファイルが小文字の `claude.md` で Git 管理されている。大文字小文字を区別する環境（Mac / Linux）では読み込まれない可能性があるので `CLAUDE.md` に改名する
 - テストがない。まず `calculation.ts`（計算式）と `enumName()`（enum 変換）の単体テスト
 
 ### 追加機能（候補）
@@ -287,11 +283,9 @@ Yahoo は画面ごとに別の fetch（`/api/reports/yahoo`）で取得し、Goo
 - 毎月初めに全クライアント分の PDF・Excel を自動作成
 - 複数クライアントの Excel 一括ダウンロード
 
-### Yahoo!広告：実データで未確認（2026-12-04 実装。擬似データでのみ動作確認）
-- 上部表示率（`TOP_IMPRESSION_PERCENTAGE`）の単位：値が 1 を超えたら % とみなして 1/100 している
-- CSV の日付（`DAY`・`MONTH`）・都道府県（`PREFECTURE`）・デバイス・マッチタイプの表記
-- `BaseAccountService/get`（`pnpm yahoo:auth accounts`）を `x-z-base-account-id` なしで呼べるか
-- 管理画面の合計（費用・CV）と一致するか
+### Yahoo!広告：実データで未確認の点（2026-12-04 に1アカウント・1ヶ月分で管理画面の合計・広告グループ別の値と一致を確認済み）
+- 上部表示率（管理画面の「インプレッションにおけるページ上部の割合」）：アカウント単位のレポートにないため、キャンペーン単位の値を表示回数で加重平均している。キャンペーンが1つなら管理画面と一致（確認済み）、複数あると近似値になる。細かく分けた行（デバイス別など）を加重平均すると分母が違うためずれる
+- 検索クエリが「成田 空港 駐 車場」のように語の途中で区切られて返る（API の値のまま表示）。管理画面の表記と同じか
 - 検索広告のみ。ディスプレイ広告は未対応
 
 ### 仕様上の制約

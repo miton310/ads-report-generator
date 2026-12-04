@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateDemographicReport } from '@/services/reportService';
 import { DemographicReportResponse } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * GET /api/reports/demographic
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (!customerId) {
       const errorResponse: DemographicReportResponse = {
         success: false,
-        error: 'Customer ID is required',
+        error: 'クライアント（customerId）を指定してください',
       };
       return NextResponse.json(errorResponse, { status: 400 });
     }
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
     if (!year || !month) {
       const errorResponse: DemographicReportResponse = {
         success: false,
-        error: 'Year and month are required',
+        error: '年・月を指定してください',
       };
       return NextResponse.json(errorResponse, { status: 400 });
     }
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     if (isNaN(yearNum) || isNaN(monthNum)) {
       const errorResponse: DemographicReportResponse = {
         success: false,
-        error: 'Invalid year or month format',
+        error: '年・月の指定が正しくありません',
       };
       return NextResponse.json(errorResponse, { status: 400 });
     }
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     if (monthNum < 1 || monthNum > 12) {
       const errorResponse: DemographicReportResponse = {
         success: false,
-        error: 'Month must be between 1 and 12',
+        error: '月は 1〜12 で指定してください',
       };
       return NextResponse.json(errorResponse, { status: 400 });
     }
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
 
     const errorResponse: DemographicReportResponse = {
       success: false,
-      error: error instanceof Error ? error.message : 'Unknown error occurred',
+      error: errorMessage(error),
     };
 
     return NextResponse.json(errorResponse, { status: 500 });

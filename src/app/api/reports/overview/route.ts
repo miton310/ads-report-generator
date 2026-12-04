@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateExcelReportData } from '@/services/reportService';
 import { ExcelReportData } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 interface OverviewResponse {
   success: boolean;
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
 
     if (!customerId || isNaN(yearNum) || isNaN(monthNum) || monthNum < 1 || monthNum > 12) {
       return NextResponse.json(
-        { success: false, error: 'customerId, year, month are required' } as OverviewResponse,
+        { success: false, error: 'クライアント・年・月を指定してください' } as OverviewResponse,
         { status: 400 }
       );
     }
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: errorMessage(error),
       } as OverviewResponse,
       { status: 500 }
     );

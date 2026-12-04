@@ -2,6 +2,7 @@ import { getCustomer } from '@/lib/googleAdsClient';
 import { hasActivity } from '@/services/calculation';
 import { AdGroupMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * 広告グループ別レポートデータの取得
@@ -100,8 +101,6 @@ export async function getAdGroupReport(
     return adGroups;
   } catch (error) {
     console.error('Error fetching ad group report data:', error);
-    throw new Error(
-      `Failed to fetch ad group report data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(errorMessage(error));
   }
 }

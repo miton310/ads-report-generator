@@ -8,6 +8,7 @@ import { getYahooReports } from '@/lib/yahooReportClient';
 import { isYahooConfigured } from '@/lib/yahooAdsClient';
 import { cacheTtlFor, getCacheFilePath, readCache, writeCache } from '@/lib/cache';
 import { findClient, requireClient } from '@/lib/clientConfig';
+import { errorMessage } from '@/lib/errorMessage';
 
 // 登録済みクライアントか確認してからキャッシュのパスを返す
 // （未登録 ID で古いキャッシュを返したり、任意のファイル名を作ったりしないため）
@@ -60,33 +61,8 @@ export async function generateMonthlyReport(
     return report;
   } catch (error) {
     console.error('Error generating monthly report:', error);
-    throw new Error(
-      `Failed to generate monthly report: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`月次レポートの取得に失敗しました：${errorMessage(error)}`);
   }
-}
-
-/**
- * Generate monthly reports for multiple customer IDs
- */
-export async function generateMultipleReports(
-  customerIds: string[],
-  year: number,
-  month: number
-): Promise<MonthlyReport[]> {
-  const reports: MonthlyReport[] = [];
-
-  for (const customerId of customerIds) {
-    try {
-      const report = await generateMonthlyReport(customerId, year, month);
-      reports.push(report);
-    } catch (error) {
-      console.error(`Error generating report for customer ${customerId}:`, error);
-      // Continue with other customer reports even if an error occurs
-    }
-  }
-
-  return reports;
 }
 
 /**
@@ -136,9 +112,7 @@ export async function generateDailyReport(
     return report;
   } catch (error) {
     console.error('Error generating daily report:', error);
-    throw new Error(
-      `Failed to generate daily report: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`日別レポートの取得に失敗しました：${errorMessage(error)}`);
   }
 }
 
@@ -187,9 +161,7 @@ export async function generateDemographicReport(
     return report;
   } catch (error) {
     console.error('Error generating demographic report:', error);
-    throw new Error(
-      `Failed to generate demographic report: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`デモグラフィックレポートの取得に失敗しました：${errorMessage(error)}`);
   }
 }
 
@@ -236,9 +208,7 @@ export async function generateSearchQueryReport(
     return report;
   } catch (error) {
     console.error('Error generating search query report:', error);
-    throw new Error(
-      `Failed to generate search query report: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`検索クエリレポートの取得に失敗しました：${errorMessage(error)}`);
   }
 }
 
@@ -285,9 +255,7 @@ export async function generateAdGroupReport(
     return report;
   } catch (error) {
     console.error('Error generating ad group report:', error);
-    throw new Error(
-      `Failed to generate ad group report: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`広告グループレポートの取得に失敗しました：${errorMessage(error)}`);
   }
 }
 
@@ -323,9 +291,7 @@ export async function generateExcelReportData(
     return report;
   } catch (error) {
     console.error('Error generating excel report data:', error);
-    throw new Error(
-      `Failed to generate excel report data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(`Excel 用データの取得に失敗しました：${errorMessage(error)}`);
   }
 }
 
@@ -356,6 +322,6 @@ export async function generateYahooReports(
     return report;
   } catch (error) {
     console.error('Error generating yahoo reports:', error);
-    throw new Error(`Failed to generate yahoo reports: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw new Error(`Yahoo!広告のレポートの取得に失敗しました：${errorMessage(error)}`);
   }
 }

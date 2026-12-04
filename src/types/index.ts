@@ -134,23 +134,6 @@ export interface DeviceMetrics {
   roas: number;
 }
 
-// Hourly data for past 30 days
-export interface HourlyData {
-  hour: number; // 0-23
-  impressions: number;
-  clicks: number;
-  ctr: number;
-  cpc: number;
-  cost: number;
-  conversions: number;
-}
-
-export interface HourlyReportResponse {
-  success: boolean;
-  data?: HourlyData[];
-  error?: string;
-}
-
 // 性別メトリクス
 export interface GenderMetrics {
   gender: string; // MALE, FEMALE, UNDETERMINED, UNKNOWN

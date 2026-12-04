@@ -29,7 +29,7 @@ export function getCacheFilePath(type: string, customerId: string, year: number,
   // ファイル名に使うので数字以外を落とす（"123-456-7890" と "1234567890" を同じキャッシュにする）
   const id = customerId.replace(/[^0-9]/g, '');
   if (!id || !/^[\w-]+$/.test(type) || !Number.isInteger(year) || !Number.isInteger(month)) {
-    throw new Error('Invalid cache key');
+    throw new Error('不正なキャッシュキーです');
   }
   return path.join(CACHE_DIR, `${type}_${id}_${year}_${month}.json`);
 }

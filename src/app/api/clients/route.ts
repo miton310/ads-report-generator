@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getClients } from '@/lib/clientConfig';
+import { errorMessage } from '@/lib/errorMessage';
 
 // レポート対象クライアント一覧（プルダウン用）
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
   } catch (error) {
     console.error('Error loading clients:', error);
     return NextResponse.json(
-      { success: false, error: error instanceof Error ? error.message : 'Failed to load clients' },
+      { success: false, error: errorMessage(error) },
       { status: 500 }
     );
   }

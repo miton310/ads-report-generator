@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateYahooReports } from '@/services/reportService';
 import { YahooReportsResponse } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Yahoo!広告（検索広告）の全レポート。Yahoo 未設定のクライアントは data: null
 export async function GET(request: NextRequest) {
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
 
     if (!customerId || isNaN(yearNum) || isNaN(monthNum) || monthNum < 1 || monthNum > 12) {
       return NextResponse.json(
-        { success: false, error: 'customerId, year, month are required' } as YahooReportsResponse,
+        { success: false, error: 'クライアント・年・月を指定してください' } as YahooReportsResponse,
         { status: 400 }
       );
     }
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: errorMessage(error),
       } as YahooReportsResponse,
       { status: 500 }
     );

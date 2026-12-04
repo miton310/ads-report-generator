@@ -10,6 +10,7 @@ import {
 } from '@/services/reportService';
 import { generateExcelReport } from '@/lib/excelGenerator';
 import { ReportRequest, ReportResponse } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 // レポートデータの取得
 export async function GET(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'customerId, year, month are required',
+          error: 'クライアント・年・月を指定してください',
         } as ReportResponse,
         { status: 400 }
       );
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid year or month',
+          error: '年・月の指定が正しくありません',
         } as ReportResponse,
         { status: 400 }
       );
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: errorMessage(error),
       } as ReportResponse,
       { status: 500 }
     );
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'customerId, year, month are required',
+          error: 'クライアント・年・月を指定してください',
         } as ReportResponse,
         { status: 400 }
       );
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid month',
+          error: '月は 1〜12 で指定してください',
         } as ReportResponse,
         { status: 400 }
       );
@@ -111,7 +112,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: errorMessage(error),
       } as ReportResponse,
       { status: 500 }
     );

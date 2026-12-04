@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateDailyReport } from '@/services/reportService';
 import { DailyReportResponse } from '@/types';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Get daily report data
 export async function GET(request: NextRequest) {
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'customerId, year, month are required',
+          error: 'クライアント・年・月を指定してください',
         } as DailyReportResponse,
         { status: 400 }
       );
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Invalid year or month',
+          error: '年・月の指定が正しくありません',
         } as DailyReportResponse,
         { status: 400 }
       );
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error occurred',
+        error: errorMessage(error),
       } as DailyReportResponse,
       { status: 500 }
     );

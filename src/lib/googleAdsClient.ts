@@ -1,8 +1,9 @@
 import { GoogleAdsApi, enums } from 'google-ads-api';
 import { hasActivity } from '@/services/calculation';
-import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics, GenderMetrics, LocationMetrics, AgeMetrics } from '@/types';
+import { CampaignData, GoogleAdsMetrics, DailyMetrics, DayOfWeekMetrics, HourOfDayMetrics, DeviceMetrics } from '@/types';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { requireClient } from '@/lib/clientConfig';
+import { errorMessage } from '@/lib/errorMessage';
 
 // Google Ads APIクライアントの初期化
 export function createGoogleAdsClient() {
@@ -159,9 +160,7 @@ export async function getMonthlyReport(
     return { campaigns, summary };
   } catch (error) {
     console.error('Error fetching Google Ads data:', error);
-    throw new Error(
-      `Failed to fetch Google Ads data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(errorMessage(error));
   }
 }
 
@@ -529,8 +528,6 @@ export async function getDailyReport(
     return { dailyData, dayOfWeekData, hourOfDayData, deviceData, summary };
   } catch (error) {
     console.error('Error fetching daily report data:', error);
-    throw new Error(
-      `Failed to fetch daily report data: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    throw new Error(errorMessage(error));
   }
 }
