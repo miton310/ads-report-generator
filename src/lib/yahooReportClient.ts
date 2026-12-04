@@ -131,22 +131,58 @@ export async function getYahooReports(
   const ADGROUP_FIELDS = ['CAMPAIGN_ID', 'CAMPAIGN_NAME', 'ADGROUP_ID', 'ADGROUP_NAME', ...METRIC_FIELDS];
   const GEO_FIELDS = ['PREFECTURE', ...METRIC_FIELDS];
 
+  // 上部表示率は分母が表示回数そのものではないため、細かく分けた行を表示回数で加重平均すると
+  // 管理画面の値とずれる（実測 58.61% → 60.6%）。アカウント単位のレポートにはこの項目がないので、
+  // デバイスで分けないキャンペーン単位の値を月別・12ヶ月合計で別に取る
+  const TOP_MONTH_FIELDS = ['MONTH', 'CAMPAIGN_ID', 'IMPS', 'TOP_IMPRESSION_PERCENTAGE'];
+  const TOP_TOTAL_FIELDS = ['CAMPAIGN_ID', 'IMPS', 'TOP_IMPRESSION_PERCENTAGE'];
+
   const range = { startDate: yyyymmdd(monthStart), endDate: yyyymmdd(monthEnd) };
-  const [campaignRows, accountRows, queryRows, adGroupRows, geoRows] = await Promise.all([
-    request({ reportType: 'CAMPAIGN', fields: CAMPAIGN_FIELDS, startDate: yyyymmdd(trendStart), endDate: range.endDate }),
+  const trendRange = { startDate: yyyymmdd(trendStart), endDate: range.endDate };
+  const [campaignRows, accountRows, queryRows, adGroupRows, geoRows, topMonthRows, topTotalRows] = await Promise.all([
+    request({ reportType: 'CAMPAIGN', fields: CAMPAIGN_FIELDS, ...trendRange }),
     request({ reportType: 'ACCOUNT', fields: ACCOUNT_FIELDS, ...range }),
     request({ reportType: 'SEARCH_QUERY', fields: QUERY_FIELDS, ...range }),
     request({ reportType: 'ADGROUP', fields: ADGROUP_FIELDS, ...range }),
     request({ reportType: 'GEO', fields: GEO_FIELDS, ...range }),
+    request({ reportType: 'CAMPAIGN', fields: TOP_MONTH_FIELDS, ...trendRange }),
+    request({ reportType: 'CAMPAIGN', fields: TOP_TOTAL_FIELDS, ...trendRange }),
   ]);
 
   const targetKey = format(target, 'yyyy-MM');
 
   // ===== CAMPAIGN：月別・デバイス別・キャンペーン別 =====
   const c = reader(CAMPAIGN_FIELDS);
-  // 上部表示率の単位（0〜1 か 0〜100 か）がドキュメントにないため、1 を超える値があれば % とみなす
+  // 上部表示率は 0〜1 の小数で返る（実データで確認）。念のため 1 を超える値があれば % とみなす
   const topValues = campaignRows.map((r) => toNumber(c(r, 'TOP_IMPRESSION_PERCENTAGE')));
   const topScale = topValues.some((v) => v > 1) ? 100 : 1;
+
+  // キャンペーン単位の上部表示率を key ごとに表示回数で加重平均（キャンペーンが1つなら管理画面と一致。
+  // 複数あるときは近似値）
+  const weightedTop = (rows: string[][], fields: string[], key: (get: (f: string) => string) => string) => {
+    const read = reader(fields);
+    const acc = new Map<string, { imps: number; weighted: number }>();
+    for (const r of rows) {
+      const get = (f: string) => read(r, f);
+      const k = key(get);
+      const imps = toNumber(get('IMPS'));
+      const cur = acc.get(k) ?? { imps: 0, weighted: 0 };
+      cur.imps += imps;
+      cur.weighted += imps * (toNumber(get('TOP_IMPRESSION_PERCENTAGE')) / topScale);
+      acc.set(k, cur);
+    }
+    return (k: string) => {
+      const v = acc.get(k);
+      return v && v.imps > 0 ? v.weighted / v.imps : 0;
+    };
+  };
+  const topOfMonth = weightedTop(topMonthRows, TOP_MONTH_FIELDS, (get) => normalizeMonth(get('MONTH')));
+  const topOfCampaign = weightedTop(
+    topMonthRows.filter((r) => normalizeMonth(reader(TOP_MONTH_FIELDS)(r, 'MONTH')) === targetKey),
+    TOP_MONTH_FIELDS,
+    (get) => get('CAMPAIGN_ID')
+  );
+  const topOfTotal = weightedTop(topTotalRows, TOP_TOTAL_FIELDS, () => 'all')('all');
 
   const byMonth = new Totals();
   const byDevice = new Totals();
@@ -165,8 +201,15 @@ export async function getYahooReports(
   }
 
   const monthKeys = Array.from({ length: 12 }, (_, i) => format(subMonths(target, 11 - i), 'yyyy-MM'));
-  const monthly = monthKeys.map((key) => ({ month: key, ...calculateMetrics(byMonth.get(key)) }));
-  const monthlyTotal = calculateMetrics(sumBase(monthKeys.map((k) => byMonth.get(k))));
+  const monthly = monthKeys.map((key) => ({
+    month: key,
+    ...calculateMetrics(byMonth.get(key)),
+    topImpressionPercentage: topOfMonth(key),
+  }));
+  const monthlyTotal = {
+    ...calculateMetrics(sumBase(monthKeys.map((k) => byMonth.get(k)))),
+    topImpressionPercentage: topOfTotal,
+  };
   const devices = DEVICE_LABEL_ORDER.filter((l) => byDevice.has(l) && hasActivity(byDevice.get(l))).map((label) => ({
     device: label,
     ...calculateMetrics(byDevice.get(label)),
@@ -176,7 +219,12 @@ export async function getYahooReports(
   const campaigns = byCampaign
     .entries()
     .filter(([, b]) => hasActivity(b))
-    .map(([id, b]) => ({ campaignId: id, campaignName: campaignNames.get(id) ?? id, ...calculateMetrics(b) }));
+    .map(([id, b]) => ({
+      campaignId: id,
+      campaignName: campaignNames.get(id) ?? id,
+      ...calculateMetrics(b),
+      topImpressionPercentage: topOfCampaign(id),
+    }));
   const topCampaigns = campaigns
     .filter((x) => x.cost > 0)
     .sort((a, b) => b.roas - a.roas || b.cost - a.cost)
@@ -199,7 +247,7 @@ export async function getYahooReports(
     campaignName: name,
     ...toAdsMetrics(m),
   });
-  const summaryMetrics = calculateMetrics(targetBase);
+  const summaryMetrics = { ...calculateMetrics(targetBase), topImpressionPercentage: topOfMonth(targetKey) };
   const summary = toAdsMetrics(summaryMetrics);
 
   // ===== ACCOUNT：日別・曜日別・時間帯別・デバイス別 =====
