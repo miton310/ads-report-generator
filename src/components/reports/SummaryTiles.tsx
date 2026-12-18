@@ -53,7 +53,7 @@ export default function SummaryTiles({
       </div>
       {comparison && (
         <p className="text-xs text-gray-500 mt-2">
-          ※ 前月比・前年同月比：件数・金額は増減率、クリック率・ROAS はポイント差（pt）。比較先が 0 の場合は「—」
+          ※ 前月比・前年同月比：件数・金額は増減率、クリック率・ROAS はポイント差（pt）。比較先の月に実績がない場合・比較先が 0 の場合は「—」
         </p>
       )}
     </Card>

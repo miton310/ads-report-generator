@@ -12,16 +12,19 @@ import {
 } from '@/types';
 import { combineOverview, CombinedOverview } from '@/services/combine';
 import { addCharts, ChartSpec } from '@/lib/excelCharts';
-import { AGE_ORDER, getAgeLabel, getDayOfWeekLabel, getGenderLabel, getMatchTypeLabel } from '@/lib/format';
+import { AGE_ORDER, getAgeLabel, getDayOfWeekLabel, getMatchTypeLabel } from '@/lib/format';
+import { ChangeKind, change, comparisonOf } from '@/services/comparison';
+import { pivotGender } from '@/services/gender';
 
 const YEN = '"¥"#,##0';
 const PCT = '0.00%';
 
-// 指標列の定義。% 指標は 100 倍値なので 1/100 して Excel の % 表示にする
+// 指標列の定義。% 指標は 100 倍値なので 1/100 して Excel の % 表示にする。
+// 文字列を返したセル（比較できない「—」など）は表示形式を付けず右寄せ。format は行ごとに変えてもよい
 interface MetricColumn<M> {
   header: string;
-  get: (m: M) => number;
-  format: string;
+  get: (m: M) => number | string;
+  format: string | ((m: M) => string);
 }
 
 // 月別要約・デバイス別・キャンペーン要約の 12 指標（CLAUDE.md の順）
@@ -92,6 +95,8 @@ function writeTableSheet<M>(
   opts: {
     title: string;
     subtitle: string;
+    // 2つ目以降の表を同じシートに書くとき：見出し行の位置（その1行上に title を小見出しとして書く）
+    headerRow?: number;
     labelHeaders: string[];
     labelWidths: number[];
     columns: MetricColumn<M>[];
@@ -102,13 +107,20 @@ function writeTableSheet<M>(
   const labelCount = opts.labelHeaders.length;
   const totalCols = labelCount + opts.columns.length;
 
-  ws.getCell('A1').value = opts.title;
-  ws.getCell('A1').font = { bold: true, size: 14 };
-  ws.getCell('A2').value = opts.subtitle;
-  ws.getCell('A2').font = { color: { argb: 'FF595959' } };
+  const headerRow = opts.headerRow ?? HEADER_ROW;
+  const isFirstTable = headerRow === HEADER_ROW;
+  if (isFirstTable) {
+    ws.getCell('A1').value = opts.title;
+    ws.getCell('A1').font = { bold: true, size: 14 };
+    ws.getCell('A2').value = opts.subtitle;
+    ws.getCell('A2').font = { color: { argb: 'FF595959' } };
+  } else {
+    ws.getCell(`A${headerRow - 1}`).value = opts.title;
+    ws.getCell(`A${headerRow - 1}`).font = { bold: true, size: 12 };
+  }
 
   // 見出し
-  const header = ws.getRow(HEADER_ROW);
+  const header = ws.getRow(headerRow);
   header.values = [...opts.labelHeaders, ...opts.columns.map((c) => c.header)];
   header.height = 30;
   header.eachCell((cell) => {
@@ -118,14 +130,19 @@ function writeTableSheet<M>(
   });
 
   // データ
-  let r = HEADER_ROW + 1;
+  let r = headerRow + 1;
   for (const row of opts.rows) {
     const excelRow = ws.getRow(r);
     row.labels.forEach((label, i) => (excelRow.getCell(i + 1).value = label));
     opts.columns.forEach((c, i) => {
       const cell = excelRow.getCell(labelCount + i + 1);
-      cell.value = c.get(row.metrics);
-      cell.numFmt = c.format;
+      const value = c.get(row.metrics);
+      cell.value = value;
+      if (typeof value === 'number') {
+        cell.numFmt = typeof c.format === 'function' ? c.format(row.metrics) : c.format;
+      } else {
+        cell.alignment = { horizontal: 'right' };
+      }
     });
     if (row.isTotal) {
       excelRow.font = { bold: true };
@@ -142,7 +159,7 @@ function writeTableSheet<M>(
   const lastTableRow = r - 1;
 
   // 罫線
-  for (let i = HEADER_ROW; i <= lastTableRow; i++) {
+  for (let i = headerRow; i <= lastTableRow; i++) {
     for (let c = 1; c <= totalCols; c++) {
       ws.getRow(i).getCell(c).border = {
         top: { style: 'thin', color: { argb: COLORS.border } },
@@ -163,12 +180,12 @@ function writeTableSheet<M>(
 
   opts.labelWidths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
   opts.columns.forEach((_, i) => (ws.getColumn(labelCount + i + 1).width = 13));
-  ws.views = [{ state: 'frozen', xSplit: labelCount, ySplit: HEADER_ROW }];
+  if (isFirstTable) ws.views = [{ state: 'frozen', xSplit: labelCount, ySplit: HEADER_ROW }];
 
   const dataRowCount = opts.rows.filter((row) => !row.isTotal).length;
   return {
-    firstDataRow: HEADER_ROW + 1,
-    lastDataRow: HEADER_ROW + dataRowCount,
+    firstDataRow: headerRow + 1,
+    lastDataRow: headerRow + dataRowCount,
     nextRow: r,
     col: (h) => colLetter(labelCount + opts.columns.findIndex((c) => c.header === h) + 1),
   };
@@ -296,6 +313,63 @@ export async function generateExcelReport(
   return addCharts(buffer, charts);
 }
 
+// ===== 前月比・前年同月比 =====
+// 率の指標はポイント差（pt）、それ以外は増減率。画面（src/services/comparison.ts）と同じ考え方
+const POINT_METRICS = new Set(['クリック率', '上部表示率', '転換率', 'ROAS']);
+const CHANGE_FORMAT: Record<ChangeKind, string> = {
+  ratio: '"▲"0.0%;"▼"0.0%;"±"0.0%',
+  point: '"▲"0.00"pt";"▼"0.00"pt";"±"0.00"pt"',
+};
+
+function addComparisonSheet(
+  ws: ExcelJS.Worksheet,
+  title: string,
+  subtitle: (period: string) => string,
+  data: Pick<ExcelReportData, 'monthly' | 'sameMonthLastYear'>
+) {
+  const current = data.monthly[data.monthly.length - 1];
+  const { previousMonth, sameMonthLastYear } = comparisonOf(data);
+  const [y, m] = current.month.split('-').map(Number);
+  const label = (ym: string) => ym.replace('-', '/');
+  const lastYearLabel = `${y - 1}/${String(m).padStart(2, '0')}`;
+  const previousLabel = data.monthly.length >= 2 ? label(data.monthly[data.monthly.length - 2].month) : '—';
+
+  type Row = { col: MetricColumn<ReportMetrics>; kind: ChangeKind };
+  const formatOf = (r: Row) => (typeof r.col.format === 'string' ? r.col.format : r.col.format(current));
+  const value = (r: Row, metrics: ReportMetrics | undefined) => (metrics ? r.col.get(metrics) : '—');
+  // Excel 用の値は % 指標が 1/100 なので、ポイント差は 100 倍して pt にする
+  const diff = (r: Row, base: ReportMetrics | undefined): number | string => {
+    if (!base) return '—';
+    const a = Number(r.col.get(current));
+    const b = Number(r.col.get(base));
+    const v = r.kind === 'point' ? change(a * 100, b * 100, 'point') : change(a, b, 'ratio');
+    if (v === null) return '—';
+    return r.kind === 'point' ? v : v / 100;
+  };
+
+  writeTableSheet<Row>(ws, {
+    title,
+    subtitle: subtitle(`${label(current.month)}（前月 ${previousLabel}・前年同月 ${lastYearLabel}）`),
+    labelHeaders: ['指標'],
+    labelWidths: [14],
+    columns: [
+      { header: `当月（${label(current.month)}）`, get: (r) => value(r, current), format: formatOf },
+      { header: `前月（${previousLabel}）`, get: (r) => value(r, previousMonth), format: formatOf },
+      { header: '前月比', get: (r) => diff(r, previousMonth), format: (r) => CHANGE_FORMAT[r.kind] },
+      { header: `前年同月（${lastYearLabel}）`, get: (r) => value(r, sameMonthLastYear), format: formatOf },
+      { header: '前年同月比', get: (r) => diff(r, sameMonthLastYear), format: (r) => CHANGE_FORMAT[r.kind] },
+    ],
+    rows: SUMMARY_COLUMNS.map((col) => ({
+      labels: [col.header],
+      metrics: { col, kind: POINT_METRICS.has(col.header) ? 'point' : 'ratio' },
+    })),
+    notes: [
+      '※ 件数・金額は増減率、クリック率・上部表示率・転換率・ROAS はポイント差（pt）。比較先の月に実績がない場合・比較先が 0 の場合は「—」',
+      NOTE_SCOPE,
+    ],
+  });
+}
+
 // 媒体合計：対象月の媒体別（Google / Yahoo / 合計）と、合算の月別要約
 function addCombinedSheets(
   workbook: ExcelJS.Workbook,
@@ -343,6 +417,8 @@ function addCombinedSheets(
       combined.monthly.map((m) => m.conversions)
     )
   );
+
+  addComparisonSheet(workbook.addWorksheet('合計 前月比・前年同月比'), '媒体合計 前月比・前年同月比', subtitle, combined);
 }
 
 // 1媒体分のシート
@@ -383,6 +459,9 @@ function addMediaSheets(
       data.monthly.map((m) => m.conversions)
     )
   );
+
+  // ===== 前月比・前年同月比 =====
+  addComparisonSheet(sheet('前月比・前年同月比'), `${media.name} 前月比・前年同月比`, subtitle, data);
 
   // ===== デバイス別 =====
   const ws2 = sheet('デバイス別');
@@ -516,13 +595,43 @@ function addMediaSheets(
   // ===== 性別・年齢別（Google のみ）・地域別 =====
   const { demographic } = media;
   if (demographic) {
-    writeTableSheet(sheet('性別'), {
-      title: `${media.name} 性別（デバイス別）`,
+    // 画面と同じ：性別ごとの表（合計行つき）＋ 性別×デバイス（広告費用・CV数）のクロス表
+    const pivot = pivotGender(demographic.genderData);
+    const wsGender = sheet('性別');
+    const tGender = writeTableSheet(wsGender, {
+      title: `${media.name} 性別`,
       subtitle: subtitle(target),
-      labelHeaders: ['性別（デバイス）'],
-      labelWidths: [20],
+      labelHeaders: ['性別'],
+      labelWidths: [14],
       columns: DETAIL_COLUMNS,
-      rows: demographic.genderData.map((g) => ({ labels: [getGenderLabel(g.gender)], metrics: g })),
+      rows: [
+        ...pivot.genders.map((g) => ({ labels: [g.gender], metrics: g })),
+        { labels: ['合計'], metrics: pivot.total, isTotal: true },
+      ],
+      notes: [],
+    });
+    const TOTAL = '合計';
+    const cellOf = (gender: string, device: string) =>
+      gender === TOTAL ? pivot.deviceTotal(device) : pivot.cell(gender, device);
+    const totalOf = (gender: string) => (gender === TOTAL ? pivot.total : pivot.genders.find((g) => g.gender === gender));
+    writeTableSheet<string>(wsGender, {
+      title: '性別×デバイス（広告費用・CV数）',
+      subtitle: '',
+      headerRow: tGender.nextRow + 1,
+      labelHeaders: ['性別'],
+      labelWidths: [14],
+      columns: [
+        ...pivot.devices.flatMap((device): MetricColumn<string>[] => [
+          { header: `${device} 広告費用`, get: (g) => cellOf(g, device)?.cost ?? 0, format: YEN },
+          { header: `${device} CV数`, get: (g) => cellOf(g, device)?.conversions ?? 0, format: '#,##0.00' },
+        ]),
+        { header: '合計 広告費用', get: (g) => totalOf(g)?.cost ?? 0, format: YEN },
+        { header: '合計 CV数', get: (g) => totalOf(g)?.conversions ?? 0, format: '#,##0.00' },
+      ],
+      rows: [
+        ...pivot.genders.map((g) => ({ labels: [g.gender], metrics: g.gender })),
+        { labels: [TOTAL], metrics: TOTAL, isTotal: true },
+      ],
       notes: [NOTE_NO_PMAX, NOTE_SCOPE],
     });
 

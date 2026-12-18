@@ -41,4 +41,17 @@ describe('comparisonOf', () => {
     assert.equal(c.previousMonth?.cost, 2);
     assert.equal(c.sameMonthLastYear?.cost, 9);
   });
+
+  it('比較先の月に実績がなければ比較しない（0% とのポイント差を出さない）', () => {
+    const m = (cost: number) => calculateMetrics({ ...emptyBaseMetrics(), cost });
+    const c = comparisonOf({
+      monthly: [
+        { month: '2026-10', ...m(0) },
+        { month: '2026-11', ...m(3) },
+      ],
+      sameMonthLastYear: m(0),
+    });
+    assert.equal(c.previousMonth, undefined);
+    assert.equal(c.sameMonthLastYear, undefined);
+  });
 });

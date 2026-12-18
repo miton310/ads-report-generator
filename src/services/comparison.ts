@@ -1,4 +1,5 @@
 import { ExcelReportData, ReportMetrics } from '@/types';
+import { hasActivity } from './calculation';
 
 // 前月比・前年同月比
 // - 件数・金額（表示回数・費用・CPA など）：増減率（%）
@@ -10,11 +11,13 @@ export interface Comparison {
   sameMonthLastYear?: ReportMetrics;
 }
 
-// 12ヶ月推移（古い順）と前年同月から、比較対象を取り出す
+// 12ヶ月推移（古い順）と前年同月から、比較対象を取り出す。
+// 比較先の月に実績がない（広告を出していない）ときは比較しない（率が 0% との差になって誤解を招くため）
 export function comparisonOf(overview: Pick<ExcelReportData, 'monthly' | 'sameMonthLastYear'>): Comparison {
+  const usable = (m: ReportMetrics | undefined) => (m && hasActivity(m) ? m : undefined);
   return {
-    previousMonth: overview.monthly[overview.monthly.length - 2],
-    sameMonthLastYear: overview.sameMonthLastYear,
+    previousMonth: usable(overview.monthly[overview.monthly.length - 2]),
+    sameMonthLastYear: usable(overview.sameMonthLastYear),
   };
 }
 
